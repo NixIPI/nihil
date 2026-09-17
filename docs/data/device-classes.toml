@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Jaxxen
+
+title = "Device classes"
+description = """
+Named classes map to node sets, keeping evdev renumbering out of configuration \
+and keeping rights that point in opposite directions from sharing a name. A raw \
+path escape hatch exists for anything unclassified. Nihil watches udev and asks \
+a running subject's keeper to bind a matching node in when one appears — \
+device nodes cannot be created inside a user namespace, so bind-mounting is the \
+only mechanism available."""
+columns = ["class", "nodes", "notes"]
+headers = ["Class", "Nodes", "Notes"]
+
+[provenance]
+class = "Selected"
+confidence = "confirmed"
+quote = """
+Classes plus raw escape hatch
+
+Named classes as the normal surface, with raw paths available for anything
+Nihil hasn't classified."""
+
+[[entry]]
+class = "gpu"
+nodes = "`/dev/dri/renderD*`"
+notes = "Pulls the `graphics` provision set. A headless subject needs none."
+
+[[entry]]
+class = "input-read"
+nodes = "`/dev/input/event*`"
+notes = "A total keylogger, including the lock screen. Grant with that in mind."
+
+[[entry]]
+class = "input-inject"
+nodes = "`/dev/uinput`"
+notes = "Creates kernel devices indistinguishable from hardware, injecting into every subject at once. Administrator's boundary, not Nihil's."
+
+[[entry]]
+class = "camera"
+nodes = "`/dev/video*`, `/dev/media*`"
+notes = "Portal-mediated access needs no device grant"
+
+[[entry]]
+class = "gamepad"
+nodes = "`/dev/input/js*` and matching `event*` nodes"
+notes = "udev-matched, hotplug supported"
+
+[[entry]]
+class = "hidraw"
+nodes = "`/dev/hidraw*`"
+notes = "Required by Steam for controller support"
+
+[[entry]]
+class = "hwmon"
+nodes = "`/sys/class/hwmon`"
+notes = "Temperatures and fan state for system-monitoring widgets"
+
+[[entry]]
+class = "power"
+nodes = "`/sys/class/power_supply`"
+notes = "Battery state"
+
+[[entry]]
+class = "backlight"
+nodes = "`/sys/class/backlight`"
+notes = "Brightness"

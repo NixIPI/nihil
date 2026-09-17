@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Jaxxen
+
+title = "Control verbs"
+description = """
+No verb can create, modify or widen a grant — policy is not reachable from the \
+command surface at all, so no script can weaken the model however it is wired \
+together. Query results are scoped to the caller's subject unless policy granted \
+broader visibility. Destructive verbs arriving on a subject socket require a \
+serial from a real input event, which is why a subject socket and the host \
+socket are separate. Subjects are addressed as `name@<short-hash>`; a bare name \
+resolves to the newest generation.
+
+This list is completed in Part XI."""
+columns = ["verb", "effect", "gated"]
+headers = ["Verb", "Effect", "Gated"]
+
+[provenance]
+class = "Derived"
+confidence = "unopposed"
+
+[[entry]]
+verb = "list"
+effect = "Enumerate subjects and their generations"
+gated = "By `anonymizeApps` for ambient artifacts, not for authenticated queries"
+
+[[entry]]
+verb = "explain"
+effect = "Print a subject's fully resolved provision set, with the tier that granted each item and any value dropped by authority-over-preference conflict"
+gated = "no"
+
+[[entry]]
+verb = "spawn"
+effect = "Start a declared subject. A path with no policy record is refused."
+gated = "Input serial, on a subject socket"
+
+[[entry]]
+verb = "kill"
+effect = "Tear down a subject. `teardown` is an alias."
+gated = "Input serial, on a subject socket"
+
+[[entry]]
+verb = "trace"
+effect = "Launch under seccomp-unotify reporting attempted paths — the only way to diagnose an `ENOENT` that Nihil never saw"
+gated = "no"
+
+[[entry]]
+verb = "rescan"
+effect = "Re-evaluate device matches against running subjects"
+gated = "no"

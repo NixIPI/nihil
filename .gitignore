@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Jaxxen
+
+/result
+/result-*
+/target
+/docs/book
+.direnv/
+.artifacts/
+
+# Claude Code per-machine permissions. Personal by design.
+.claude/settings.local.json

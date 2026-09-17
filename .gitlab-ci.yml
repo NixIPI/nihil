@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Jaxxen
+
+# Nihil is specification-first: the book is the source and the code implements
+# it. Everything checkable is checked from the first commit. Test and coverage
+# stages arrive with the code they measure.
+
+stages:
+  - lint
+  - build
+  - deploy
+
+default:
+  image: nixos/nix:latest
+  before_script:
+    - mkdir -p /etc/nix
+    - echo "experimental-features = nix-command flakes" >> /etc/nix/nix.conf
+
+# ---------------------------------------------------------------------- lint
+
+lint:spdx:
+  stage: lint
+  script:
+    - nix develop --command bash scripts/lint-spdx.sh
+
+lint:requirement-ids:
+  stage: lint
+  script:
+    - nix develop --command bash scripts/lint-requirement-ids.sh
+
+lint:quotes:
+  stage: lint
+  script:
+    - nix develop --command bash scripts/lint-quotes.sh
+
+lint:commit-scopes:
+  stage: lint
+  script:
+    - git fetch origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+    - nix develop --command bash scripts/lint-commit-scopes.sh
+        "origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME..HEAD"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+lint:flake:
+  stage: lint
+  script:
+    - nix flake check
+
+lint:format:
+  stage: lint
+  script:
+    - nix develop --command nixpkgs-fmt --check .
+
+# --------------------------------------------------------------------- build
+
+build:book:
+  stage: build
+  script:
+    - nix build .#book
+    - cp -rL result public
+  artifacts:
+    paths:
+      - public
+    expire_in: 1 week
+
+# -------------------------------------------------------------------- deploy
+#
+# Cloudflare Pages rather than GitLab Pages: it is a real edge CDN, and the
+# per-merge-request preview means a specification change can be read in its
+# rendered form before it is approved. GitLab still builds; it only uploads.
+
+.deploy:
+  stage: deploy
+  needs: [build:book]
+  image: node:22-alpine
+  before_script:
+    - npm install -g wrangler@latest
+
+deploy:preview:
+  extends: .deploy
+  script:
+    - wrangler pages deploy public
+        --project-name="$CF_PAGES_PROJECT"
+        --branch="$CI_COMMIT_REF_SLUG"
+  environment:
+    name: "preview/$CI_COMMIT_REF_SLUG"
+    url: "https://$CI_COMMIT_REF_SLUG.$CF_PAGES_PROJECT.pages.dev"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+deploy:production:
+  extends: .deploy
+  script:
+    - wrangler pages deploy public
+        --project-name="$CF_PAGES_PROJECT"
+        --branch=main
+  environment:
+    name: production
+    url: https://nihil.nixipi.dev
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

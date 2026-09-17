@@ -1,0 +1,217 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later
+  -- Copyright (C) 2026 Jaxxen
+  -->
+
+# CLAUDE.md
+
+Rules for any Claude working in this repository, assuming no prior context.
+Read this file completely before taking any action.
+
+## What Nihil is
+
+A tiling Wayland compositor in which the compositor *is* the policy enforcement
+point. Isolation is the ground state, not a layer on top of it: a subject's
+namespace starts empty and contains only what policy declared into it.
+
+`ENOENT`, not `EACCES`. The file is not denied; it does not exist.
+
+## The documentation model
+
+**This project is specification-first. The book in `docs/` is not documentation
+of the code. The code is an implementation of the book.**
+
+Nihil must be 100% derivable from `docs/`. If you need a fact in order to write
+code and that fact is not in the book, **that is a specification gap**. Raise it
+with the user. Do not fill it silently, and do not record it only in the code.
+
+`PLAN.md` carries build order, crate selection and milestones — project
+management, expected to go stale. If the plan needs something the specification
+does not already imply, that is a specification gap, not a plan entry.
+
+### Hard rules
+
+1. **Never invent a requirement.** Every normative statement in the book derives
+   from a recorded human decision. If no decision exists, ask for one.
+
+2. **Never write a requirement without provenance.** Every requirement block
+   carries a provenance marker and, where one exists, a verbatim quote.
+
+3. **Never present derived content as stated.** Three classes, always distinct:
+
+   - **Stated** — the user's own words, quoted verbatim. Square brackets are for
+     editorial clarification only and must not change meaning.
+   - **Selected** — the user chose among options the assistant authored. Quote
+     the option text and attribute it as *selected*, never as stated.
+   - **Derived** — inferred by the assistant and accepted. Note whether it was
+     explicitly confirmed or accepted without objection.
+
+   Misattributing **Selected** or **Derived** as **Stated** is the most serious
+   error possible in this repository. The provenance system exists precisely
+   because an AI wrote the prose; falsifying it destroys the reason for the
+   format.
+
+4. **Quotes are corrected for mechanics and for nothing else.** Source material
+   is written quickly; a permanent record should not make its author look
+   careless for that. This is the Hansard rule — correct grammar, never meaning.
+
+   | Silent | Marked | Never |
+   |---|---|---|
+   | Subject–verb agreement | Inserted words — `[create a]` | Rewriting sentence structure |
+   | Typos, transpositions | Elision — `[...]` | Substituting a "better" word |
+   | Articles clearly intended | Pronouns with an offscreen referent — `[the keeper]` | Smoothing voice or register |
+   | Sentence capitalisation, terminal punctuation | | Reordering clauses, merging statements |
+
+   Informality survives: contractions, arrows, ampersands, sentence fragments,
+   deliberate split infinitives, the author's spelling and the author's
+   terminology all stay exactly as written. **Terminology is meaning, not
+   mechanics** — never normalise a quote's vocabulary to a term the book settled
+   on later.
+
+   **Typography is voice.** Dash style and spacing, straight versus typographic
+   quotes, arrow notation, capitalisation of terms — none of it is corrected.
+   An author who writes tight em-dashes—like this—is quoted that way, and a
+   quote is never reflowed to match the surrounding prose. Punctuation
+   normalisation was considered and rejected; the only punctuation that changes
+   is punctuation that is *wrong*, such as a semicolon joining a dependent
+   phrase.
+
+   Note that a **Selected** quote is the assistant's own option text, so its
+   typography is authentic as written. Only **Stated** quotes carry the author's
+   typography, and only those are at risk from this mistake.
+
+   **The test is not "is this better writing?"** — that always answers yes, and
+   answering it repeatedly is how an assistant sands someone's voice into its
+   own house style one defensible edit at a time. The test is **"would the
+   author recognise this as their own sentence?"** If there is any doubt, leave
+   it alone.
+
+   Where a mechanical fix would change what was decided — a missing "not", or
+   "should" where "shall" was plainly meant — **quote it as-is** and let the
+   derived requirement carry the meaning. The gap between the two is then
+   visible rather than papered over, which is what the two-layer format is for.
+
+5. **Never hand-write a table that exists in `docs/data/`.** Those TOML files are
+   the single source of truth for every enumeration. The book renders them and
+   the NixOS module reads the same files. Insert `{{#data <name>}}` instead.
+
+6. **Requirement IDs are `N-<area>-<6 hex>`.** The hex is the identity: allocate
+   it randomly and check it for uniqueness across the whole book. The area label
+   is mutable and decorative — tooling matches on the hex alone. A retired hex is
+   never reused.
+
+7. **Every page carries the footer notice**, applied by the theme:
+   `Documentation assisted by AI—fact-check from the quotes and the code.
+   · © Jaxxen & Nihil Contributors · AGPLv3`. Do not remove or override it.
+
+8. **Superseded requirements leave their chapter.** They move to the Changelog
+   chapter carrying their ID, their original text, what replaced them, and the
+   provenance of the decision that changed them.
+
+## Commits
+
+**Never commit, push, or open a merge request without an explicit OK from the
+user. Never infer permission from context, from a plan, or from a prior OK.**
+
+Writing and editing files is ordinary work. The git operations are gated.
+
+**Never run `git commit` at all — the user runs it.** Commits are signed with a
+hardware security key, so a commit you create is unsigned and has to be amended.
+The same holds for anything that creates or rewrites a signed object:
+`git commit --amend`, `git tag -s`, `git rebase`, `git cherry-pick`, `git merge`.
+
+Instead, propose the commit in full and hand it over:
+
+1. Run the lints and confirm what is staged — or will be — is exactly what you
+   intend.
+2. Give the **subject** and **body** in one fenced block the user can copy
+   verbatim, trailer included.
+3. Where a multi-line message risks shell quoting, also write it to a file in
+   the scratchpad and give the `git commit -F <file>` command.
+
+A proposal is not permission. The user decides whether and when to run it.
+
+"Specification changes land before code, in their own commit" is an **ordering**
+rule. It is not authority to create either commit.
+
+### Subject format
+
+```
+scope[, scope(sub)]...[!]: imperative lowercase summary
+```
+
+- Valid scopes are listed in `docs/data/scopes.toml`; CI lints against it.
+- Specification changes use `docs(<area>)`. Bare `docs` is the book's machinery
+  — theme, preprocessor, `SUMMARY.md`, the Method chapter.
+- `!` immediately before the colon marks a breaking change. The Changelog
+  chapter remains the authoritative record of what broke and why.
+- Imperative mood, lowercase, no trailing period.
+
+Examples:
+
+```
+flake: update inputs
+git: add .artifacts to .gitignore
+docs(isolation): require CLONE_NEWIPC for every subject
+isolation(cgroups): adjust default memory limit
+compositor, renderer, shell: enhance HDR functionality
+config!: rename configuredBy values
+```
+
+### Attribution
+
+AI-assisted commits end with exactly one trailer:
+
+```
+Co-authored-by: Claude <noreply@anthropic.com>
+```
+
+No session links, no chat URLs, no other trailers. The repository is
+self-contained by design; the quotes in the book and the code are the sources of
+truth, and a link that rots is worse than no link.
+
+## License enforcement
+
+Before creating any source file and before staging or committing:
+
+1. Every source file must begin with an SPDX block using the correct syntax for
+   the language:
+
+   `.rs` and `.nix`:
+
+   ```
+   /* SPDX-License-Identifier: AGPL-3.0-or-later
+    * Copyright (C) 2026 Jaxxen
+    */
+   ```
+
+   `.sh`:
+
+   ```
+   # SPDX-License-Identifier: AGPL-3.0-or-later
+   # Copyright (C) 2026 Jaxxen
+   ```
+
+   `.md`:
+
+   ```
+   <!-- SPDX-License-Identifier: AGPL-3.0-or-later
+     -- Copyright (C) 2026 Jaxxen
+     -->
+   ```
+
+   All other file types: use the appropriate multi-line comment syntax for the
+   language. Fall back to repeated single-line comments only if the language has
+   no multi-line comment form.
+
+2. If the file has a shebang, the SPDX block goes on lines 2–4, not line 1.
+
+3. `Cargo.toml` packages must include `license = "AGPL-3.0-or-later"` under
+   `[package]`. No file header.
+
+4. `README.md` is exempt from the header. It gets a `## License` section at the
+   bottom pointing to `LICENSE`.
+
+5. The `LICENSE` file itself is exempt.
+
+6. Before committing, scan all staged source files for the SPDX identifier. Flag
+   any file missing it and stop — do not proceed with the commit.

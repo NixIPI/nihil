@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Jaxxen
+
+title = "Limit breach responses"
+description = "Declared per limit. Detection is the sensible default posture."
+columns = ["response", "effect"]
+headers = ["Response", "Effect"]
+
+[provenance]
+class = "Selected"
+confidence = "confirmed"
+quote = """
+Limits plus a defined response
+
+Per-subject limits, but policy also declares what happens on breach — refuse
+the request, kill the surface, or terminate the subject — rather than a
+single hardcoded behaviour."""
+
+[[entry]]
+response = "report"
+effect = "Log and surface the breach; take no action"
+
+[[entry]]
+response = "refuse"
+effect = "Reject the request that would exceed the limit"
+
+[[entry]]
+response = "kill-surface"
+effect = "Destroy the offending surface, leaving the subject running"
+
+[[entry]]
+response = "terminate"
+effect = "Tear down the subject. For things you do not trust."

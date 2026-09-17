@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Jaxxen
+
+title = "Named capabilities"
+description = """
+Protocol capabilities beyond the base set. The list is short by design: most of \
+what other compositors gate behind capabilities, Nihil owns outright. \
+`layer-shell` and `foreign-toplevel` do not appear because the shell is native \
+and no third-party shell is supported; `shortcuts-inhibit` does not appear \
+because keyboard passthrough is a user-held toggle rather than a client \
+request."""
+columns = ["capability", "grants"]
+headers = ["Capability", "What it grants"]
+
+[provenance]
+class = "Derived"
+confidence = "confirmed"
+
+[[entry]]
+capability = "screencapture"
+grants = "Permission to request capture through the portal. Subjects marked `capturable = false` are composited out of every stream, and capture is always suspended while locked."
+
+[[entry]]
+capability = "clipboard-read"
+grants = "`wlr-data-control` — reading the selection without focus. The channel a clipboard manager needs and nothing else should have."
+
+[[entry]]
+capability = "x11"
+grants = "A private rootless XWayland inside the subject's own namespace, with its own `$DISPLAY`"

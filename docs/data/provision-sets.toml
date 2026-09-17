@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Jaxxen
+
+title = "System provision sets"
+description = """
+A package's runtime closure is not sufficient to run it. Mesa lives in \
+`/run/opengl-driver` rather than in any closure; `/bin/sh`, fonts, the locale \
+archive, `nsswitch.conf`, `machine-id`, `hosts` and `resolv.conf` are all \
+outside it too. These named sets are pulled automatically by the grants that \
+need them, and are enumerable from the baseline so a zeroed configuration can \
+cherry-pick rather than rediscover them."""
+columns = ["set", "contents", "pulled_by"]
+headers = ["Set", "Contents", "Pulled by"]
+
+[provenance]
+class = "Selected"
+confidence = "confirmed"
+quote = """
+Named sets, pulled by grants
+
+Nihil defines named system provision sets. Grants pull them automatically:
+the GPU grant pulls graphics, net pulls dns and certs. Named, auditable, and
+a zero config can enumerate them by name from the baseline attribute."""
+
+[[entry]]
+set = "shell"
+contents = "`/bin/sh` and its closure"
+pulled_by = "baseline"
+
+[[entry]]
+set = "fonts"
+contents = "Font packages and `/etc/fonts`"
+pulled_by = "baseline"
+
+[[entry]]
+set = "locale"
+contents = "The locale archive and locale environment"
+pulled_by = "baseline"
+
+[[entry]]
+set = "identity"
+contents = "Synthesised `passwd` and `group`, `nsswitch.conf`, per-subject `machine-id`, `localtime`"
+pulled_by = "baseline"
+
+[[entry]]
+set = "dev"
+contents = "`null`, `zero`, `full`, `random`, `urandom`, `tty`, `ptmx` and `/dev/pts`"
+pulled_by = "baseline"
+
+[[entry]]
+set = "proc"
+contents = "A freshly mounted `/proc` in the subject's own PID namespace"
+pulled_by = "baseline"
+
+[[entry]]
+set = "scratch"
+contents = "Private `/tmp` and `/dev/shm`, bound `rw` and non-executable"
+pulled_by = "baseline"
+
+[[entry]]
+set = "graphics"
+contents = "`/run/opengl-driver`, `/sys/dev/char`, `/sys/class/drm`, the render node"
+pulled_by = "the GPU grant"
+
+[[entry]]
+set = "dns"
+contents = "Synthesised `resolv.conf` pointing at nihilnet's forwarder, and `hosts`"
+pulled_by = "the network grant"
+
+[[entry]]
+set = "certs"
+contents = "The TLS certificate store"
+pulled_by = "the network grant"
+
+[[entry]]
+set = "helpers"
+contents = "`dbus-daemon`, XWayland, the declared terminal emulator, pasta"
+pulled_by = "the grants that run them"

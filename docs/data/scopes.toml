@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Jaxxen
+
+title = "Commit scopes"
+description = """
+Commit subjects take the form `scope[, scope(sub)]...[!]: imperative lowercase \
+summary`. Every scope must appear below; CI lints against this file. \
+Specification changes use `docs(<area>)`, where the area is one of the \
+requirement areas — bare `docs` is the book's own machinery."""
+columns = ["scope", "kind", "covers"]
+headers = ["Scope", "Kind", "Covers"]
+
+[provenance]
+class = "Selected"
+confidence = "confirmed"
+quote = """
+In the data layer, shared with ID areas
+
+One TOML file lists valid scopes [...]. CI lints commit subjects against it,
+the book renders it, and N-isolation-* and isolation: provably use the same
+word."""
+
+[[entry]]
+scope = "model"
+kind = "area"
+covers = "Specification and implementation of the core model"
+
+[[entry]]
+scope = "config"
+kind = "area"
+covers = "Configuration ownership, interchange format, policy compiler"
+
+[[entry]]
+scope = "policy"
+kind = "area"
+covers = "Policy semantics, tiers, zero, closures, the lock file"
+
+[[entry]]
+scope = "isolation"
+kind = "area"
+covers = "Namespaces, cgroups, seccomp, UID mapping"
+
+[[entry]]
+scope = "provision"
+kind = "area"
+covers = "Paths, system sets, devices, network, limits"
+
+[[entry]]
+scope = "session"
+kind = "area"
+covers = "D-Bus, portals, PipeWire, XWayland"
+
+[[entry]]
+scope = "compositor"
+kind = "area"
+covers = "Layout, zoom, focus, workspaces, input"
+
+[[entry]]
+scope = "shell"
+kind = "area"
+covers = "Native components, widgets, placements, trust chrome"
+
+[[entry]]
+scope = "renderer"
+kind = "area"
+covers = "Presentation seam, backends, quality tiers"
+
+[[entry]]
+scope = "lifecycle"
+kind = "area"
+covers = "Greeter, lock, autostart, crash recovery, control"
+
+[[entry]]
+scope = "system"
+kind = "area"
+covers = "Prerequisites, assertions, deployment"
+
+[[entry]]
+scope = "docs"
+kind = "repo"
+covers = "The book's machinery; `docs(<area>)` for specification changes"
+
+[[entry]]
+scope = "git"
+kind = "repo"
+covers = "Repository metadata, ignore rules, attributes"
+
+[[entry]]
+scope = "flake"
+kind = "repo"
+covers = "Nix flake, packages, devshell, checks"
+
+[[entry]]
+scope = "ci"
+kind = "repo"
+covers = "Pipeline configuration"
+
+[[entry]]
+scope = "theme"
+kind = "repo"
+covers = "Book styling, provenance presentation, the AI notice"
+
+[[entry]]
+scope = "preprocessor"
+kind = "repo"
+covers = "The data-layer mdBook preprocessor"
+
+[[entry]]
+scope = "scripts"
+kind = "repo"
+covers = "Lint and helper scripts"

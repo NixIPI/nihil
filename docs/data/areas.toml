@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Jaxxen
+
+title = "Requirement areas"
+description = """
+Requirement identifiers are `N-<area>-<6 hex>`. The hex is the identity: it is \
+allocated randomly, checked for uniqueness across the whole book, and never \
+reused. The area label is mutable and purely for recognisability — tooling \
+matches on the hex alone, so a requirement that moves between chapters keeps \
+its identity and may have its label corrected. This list grows as Nihil does."""
+columns = ["area", "covers"]
+headers = ["Area", "Covers"]
+
+[provenance]
+class = "Stated"
+confidence = "confirmed"
+quote = """
+the hex is the source of truth, the type is editable and purely for
+recognizability"""
+
+[[entry]]
+area = "model"
+covers = "Thesis, threat model, subjects, identity, lifetimes, non-subjects"
+
+[[entry]]
+area = "config"
+covers = "Ownership, trust classes, front-ends, the interchange format, the compiler"
+
+[[entry]]
+area = "policy"
+covers = "Tiers, zero, closures, the lock file, handlers, workspace constraints"
+
+[[entry]]
+area = "isolation"
+covers = "Namespaces, UID mapping, seccomp, cgroups, the private home"
+
+[[entry]]
+area = "provision"
+covers = "Paths, system sets, devices, network, reach beyond the subject, limits"
+
+[[entry]]
+area = "session"
+covers = "D-Bus, portals, prompts, file delivery, PipeWire, XWayland"
+
+[[entry]]
+area = "compositor"
+covers = "Layout, zoom and MetaTile, focus, transfer channels, workspaces, input"
+
+[[entry]]
+area = "shell"
+covers = "Native components, subject widgets, placements, slots, trust chrome"
+
+[[entry]]
+area = "renderer"
+covers = "The presentation seam, backends, quality tiers, software rendering"
+
+[[entry]]
+area = "lifecycle"
+covers = "Greeter, lock, autostart, services, crash recovery, control, diagnostics"
+
+[[entry]]
+area = "system"
+covers = "Prerequisites, assertions, deployment"
