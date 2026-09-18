@@ -111,17 +111,20 @@ excerpt still matches the decision behind it is `nihil-corpus check`, which
 ## Commits
 
 ```
-scope[, scope(sub)]...[!]: imperative lowercase summary
+scope[(sub[, sub]...)][, scope...][!]: imperative lowercase summary
 ```
 
 Every scope must appear in [`docs/data/scopes.toml`](docs/data/scopes.toml); CI
 lints against it. Specification changes use `docs(<area>)` — bare `docs` is the
-book's own machinery. `!` before the colon marks a breaking change, with the
+book's own machinery, and the documents at the repository root have sub-scopes
+of their own, such as `docs(contributing)`. Several sub-scopes go in one pair of
+parentheses, and a scope appears at most once in each form. `!` before the colon marks a breaking change, with the
 Changelog chapter as the authoritative record of what broke and why.
 
 ```
 flake: update inputs
 docs(isolation): require CLONE_NEWIPC for every subject
+docs(claude, contributing): scope the root documents
 compositor, renderer, shell: enhance HDR functionality
 config!: rename configuredBy values
 ```

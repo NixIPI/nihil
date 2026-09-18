@@ -4,7 +4,7 @@
 
 # Commit subjects take the form:
 #
-#     scope[, scope(sub)]...[!]: imperative lowercase summary
+#     scope[(sub[, sub]...)][, scope...][!]: imperative lowercase summary
 #
 # Every scope must appear in docs/data/scopes.toml, which is also what the book
 # renders — so the words used in history and the words used in the specification
@@ -34,7 +34,7 @@ check_subject() {
 
     if [[ ! "$subject" =~ ^[a-z0-9,\ ()-]+!?:\  ]]; then
         printf 'malformed subject: %s\n' "$subject" >&2
-        printf '  expected: scope[, scope(sub)]...[!]: summary\n' >&2
+        printf '  expected: scope[(sub[, sub]...)][, scope...][!]: summary\n' >&2
         return 1
     fi
 
@@ -51,14 +51,52 @@ check_subject() {
         return 1
     fi
 
+    # A scope may carry several sub-scopes — `docs(claude, contributing)` — so
+    # the commas inside parentheses belong to the sub-scope list rather than
+    # separating scopes. They are hidden before the head is split, and what is
+    # checked is the scope itself: the sub-scope is convention while the parts
+    # it would name are still being built.
+    local flat
+    flat="$(printf '%s' "$head" | awk '{
+        depth = 0
+        for (i = 1; i <= length($0); i++) {
+            c = substr($0, i, 1)
+            if (c == "(") depth++
+            else if (c == ")") depth--
+            else if (c == "," && depth > 0) c = "\037"
+            printf "%s", c
+        }
+    }')"
+
+    # A scope appears at most once in each form. `docs(x), docs(y)` is the same
+    # scope twice and belongs in one pair of parentheses; `docs, docs` is noise.
+    # Bare and parenthesised are different forms, so `docs, docs(claude)` — the
+    # book's machinery and one of the root documents — is a real distinction and
+    # stays legal.
     local bad=0
+    local bare=" " subbed=" "
     local IFS=,
-    for part in $head; do
+    for part in $flat; do
         part="${part# }"
-        part="${part%%(*}"
-        if ! known "$part"; then
-            printf 'unknown scope "%s" in: %s\n' "$part" "$subject" >&2
+        local name="${part%%(*}"
+        if ! known "$name"; then
+            printf 'unknown scope "%s" in: %s\n' "$name" "$subject" >&2
             bad=1
+            continue
+        fi
+        if [ "$name" = "$part" ]; then
+            if [[ "$bare" == *" $name "* ]]; then
+                printf 'scope "%s" appears twice in: %s\n' "$name" "$subject" >&2
+                bad=1
+            fi
+            bare+="$name "
+        else
+            if [[ "$subbed" == *" $name "* ]]; then
+                printf 'scope "%s" carries sub-scopes twice in: %s\n' "$name" "$subject" >&2
+                printf '  put them together: %s(one, another)\n' "$name" >&2
+                bad=1
+            fi
+            subbed+="$name "
         fi
     done
     return "$bad"

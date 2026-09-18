@@ -209,12 +209,19 @@ rule. It is not authority to create either commit.
 ### Subject format
 
 ```
-scope[, scope(sub)]...[!]: imperative lowercase summary
+scope[(sub[, sub]...)][, scope...][!]: imperative lowercase summary
 ```
 
 - Valid scopes are listed in `docs/data/scopes.toml`; CI lints against it.
 - Specification changes use `docs(<area>)`. Bare `docs` is the book's machinery
   — theme, preprocessor, `SUMMARY.md`, the Method chapter.
+- The documents at the repository root have sub-scopes of their own:
+  `docs(claude)`, `docs(contributing)`, `docs(plan)`, `docs(readme)` and
+  `docs(security)`. A change to the rules is not a change to the book.
+- One scope may carry several sub-scopes, in one pair of parentheses, and a
+  scope appears at most once in each form: `docs(claude, contributing)`, never
+  `docs(claude), docs(contributing)`. CI checks the scope; the sub-scope is
+  convention.
 - `!` immediately before the colon marks a breaking change. The Changelog
   chapter remains the authoritative record of what broke and why.
 - Imperative mood, lowercase, no trailing period.
@@ -225,6 +232,7 @@ Examples:
 flake: update inputs
 git: add .artifacts to .gitignore
 docs(isolation): require CLONE_NEWIPC for every subject
+docs(claude, contributing): scope the root documents
 isolation(cgroups): adjust default memory limit
 compositor, renderer, shell: enhance HDR functionality
 config!: rename configuredBy values

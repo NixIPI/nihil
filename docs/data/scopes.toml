@@ -3,10 +3,16 @@
 
 title = "Commit scopes"
 description = """
-Commit subjects take the form `scope[, scope(sub)]...[!]: imperative lowercase \
-summary`. Every scope must appear below; CI lints against this file. \
+Commit subjects take the form `scope[(sub[, sub]...)][, scope...][!]: \
+imperative lowercase summary`. Every scope must appear below; CI lints against this file. \
 Specification changes use `docs(<area>)`, where the area is one of the \
-requirement areas — bare `docs` is the book's own machinery."""
+requirement areas — bare `docs` is the book's own machinery. The documents at \
+the repository root carry a sub-scope of their own, so a change to the rules \
+is never filed as a change to the book. Several sub-scopes go in one pair of \
+parentheses, and a scope appears at most once in each form: \
+`docs(claude, contributing)`, never `docs(claude), docs(contributing)`. CI \
+checks the scope; what stands in parentheses after it is convention, and stays \
+that way while the parts it would name are still being built."""
 columns = ["scope", "kind", "covers"]
 headers = ["Scope", "Kind", "Covers"]
 
@@ -72,6 +78,31 @@ covers = "Prerequisites, assertions, deployment"
 scope = "docs"
 kind = "repo"
 covers = "The book's machinery; `docs(<area>)` for specification changes"
+
+[[entry]]
+scope = "docs(claude)"
+kind = "document"
+covers = "`CLAUDE.md`, the rules an assistant works under here"
+
+[[entry]]
+scope = "docs(contributing)"
+kind = "document"
+covers = "`CONTRIBUTING.md`, the same ground for people"
+
+[[entry]]
+scope = "docs(plan)"
+kind = "document"
+covers = "`PLAN.md`, build order, milestones and what is still undecided"
+
+[[entry]]
+scope = "docs(readme)"
+kind = "document"
+covers = "`README.md`, the front page"
+
+[[entry]]
+scope = "docs(security)"
+kind = "document"
+covers = "`SECURITY.md`, the reporting key and how to report. The disclosure process itself is specified in the book."
 
 [[entry]]
 scope = "git"
