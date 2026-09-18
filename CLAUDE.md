@@ -15,6 +15,20 @@ namespace starts empty and contains only what policy declared into it.
 
 `ENOENT`, not `EACCES`. The file is not denied; it does not exist.
 
+## Before you change anything
+
+**A session that starts without context reads first and changes nothing.** Read
+this file, `PLAN.md`, and the parts of the book the work touches. Then tell the
+user what you understand and what the specification does not answer, and wait
+for an explicit OK. This applies to files as much as to git: until that OK, the
+working tree is not yours to edit.
+
+If reading that much is disproportionate to the change, the change is too small
+for an expensive model — run it on a cheap one instead. That is the point of the
+rule rather than a side effect of it: nobody does meaningful work on Nihil with
+a small model, so a session that started on a one-line fix cannot drift into
+building something real without having read the specification first.
+
 ## The documentation model
 
 **This project is specification-first. The book in `docs/` is not documentation
