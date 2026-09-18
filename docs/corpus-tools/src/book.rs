@@ -25,12 +25,14 @@ pub struct HandWritten {
 
 pub struct Scan {
     pub citations: Vec<Citation>,
+    pub derived: Vec<Citation>,
     pub hand_written: Vec<HandWritten>,
 }
 
 pub fn scan(root: &Path) -> Result<Scan, String> {
     let mut scan = Scan {
         citations: Vec::new(),
+        derived: Vec::new(),
         hand_written: Vec::new(),
     };
 
@@ -38,6 +40,12 @@ pub fn scan(root: &Path) -> Result<Scan, String> {
         let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
         for key in directives(&text) {
             scan.citations.push(Citation {
+                key,
+                file: file.clone(),
+            });
+        }
+        for key in named(&text, "{{#derived ") {
+            scan.derived.push(Citation {
                 key,
                 file: file.clone(),
             });
@@ -79,16 +87,24 @@ pub fn scan(root: &Path) -> Result<Scan, String> {
                     file.display()
                 ));
             }
-            match (key, class) {
-                (Some(key), None) => scan.citations.push(Citation {
+            // An enumeration is a decision, and every decision the book rests on
+            // is recorded: `Q-` for one the author stated or chose, `D-` for one
+            // the assistant inferred and the author accepted. A class with no
+            // key claims agreement without saying where it was given.
+            let _ = class;
+            match key {
+                Some(key) if key.starts_with("D-") => scan.derived.push(Citation {
                     key: key.to_string(),
                     file: file.clone(),
                 }),
-                // Derived provenance quotes nothing, so it has nothing to cite.
-                (None, Some("Derived")) => {}
-                _ => {
+                Some(key) => scan.citations.push(Citation {
+                    key: key.to_string(),
+                    file: file.clone(),
+                }),
+                None => {
                     return Err(format!(
-                        "{}: [provenance] must name a corpus key, or be Derived",
+                        "{}: [provenance] must name a corpus key — Q- for a decision \
+                         quoted, D- for one inferred and accepted",
                         file.display()
                     ))
                 }
@@ -101,11 +117,15 @@ pub fn scan(root: &Path) -> Result<Scan, String> {
 
 /// Every `{{#quote <key>}}` in a chapter.
 pub fn directives(text: &str) -> Vec<String> {
-    const OPEN: &str = "{{#quote ";
+    named(text, "{{#quote ")
+}
+
+/// Every occurrence of one directive, with whatever it names.
+pub fn named(text: &str, open: &str) -> Vec<String> {
     let mut keys = Vec::new();
     let mut rest = text;
-    while let Some(at) = rest.find(OPEN) {
-        let after = &rest[at + OPEN.len()..];
+    while let Some(at) = rest.find(open) {
+        let after = &rest[at + open.len()..];
         let Some(end) = after.find("}}") else { break };
         keys.push(after[..end].trim().to_string());
         rest = &after[end + 2..];

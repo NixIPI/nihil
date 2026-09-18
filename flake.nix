@@ -47,10 +47,19 @@
         book = pkgs.stdenv.mkDerivation {
           pname = "nihil-book";
           version = "0.1.0";
-          src = ./docs;
+          # Wider than docs/ because it has to be: SECURITY.md is a chapter of
+          # the book as well as the file GitLab and GitHub surface to reporters,
+          # and the book includes the one copy rather than keeping a second.
+          # Named explicitly so nothing else in the tree can reach a build that
+          # renders the specification.
+          src = pkgs.lib.fileset.toSource {
+            root = ./.;
+            fileset = pkgs.lib.fileset.unions [ ./docs ./SECURITY.md ];
+          };
           nativeBuildInputs = [ pkgs.mdbook nihil-mdbook ];
           buildPhase = ''
             runHook preBuild
+            cd docs
             # A warning from mdBook means the specification renders wrong —
             # an unclosed tag swallowing a table cell, a broken link. Silent
             # corruption in a document the code is built from is not tolerable,

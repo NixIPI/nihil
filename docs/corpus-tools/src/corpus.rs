@@ -93,14 +93,44 @@ pub struct Quotation {
     pub excerpt: String,
 }
 
-#[derive(Deserialize)]
-struct File {
+/// One statement the assistant inferred and the author accepted.
+///
+/// A derived statement is not a quotation: nobody said it, so there is nothing
+/// to excerpt and nothing for the page to show but its provenance. What the
+/// corpus records is the statement as it was put to the author, the answer that
+/// accepted it, and a key the book can cite — so an inference the book rests on
+/// has an identity, can be indexed, and can be superseded like anything else.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Derived {
+    /// `D-` and six hex digits, from the pool the other identifiers share.
+    pub key: String,
+    /// `confirmed` or `unopposed`.
+    pub confidence: String,
+    /// The statement as the author read it, before they accepted it.
+    pub statement: String,
+    /// When the accepting answer was sent, as the archive stored it.
+    pub time: toml::value::Datetime,
+    /// The question that answer answered.
+    #[serde(default)]
+    pub question: String,
+    /// The option the author picked to accept it, where they picked one.
+    #[serde(default)]
+    pub chose: String,
+}
+
+/// One conversation's record: what its author said, and what they accepted.
+#[derive(Debug, Default, Clone, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Corpus {
     #[serde(default, rename = "entry")]
-    entries: Vec<Entry>,
+    pub entries: Vec<Entry>,
+    #[serde(default, rename = "derived")]
+    pub derived: Vec<Derived>,
 }
 
 /// Every corpus file under `docs/corpus/`, keyed by path.
-pub fn load_all(root: &Path) -> Result<BTreeMap<String, Vec<Entry>>, String> {
+pub fn load_all(root: &Path) -> Result<BTreeMap<String, Corpus>, String> {
     let dir = root.join("docs/corpus");
     let mut out = BTreeMap::new();
     let listing = match std::fs::read_dir(&dir) {
@@ -120,14 +150,12 @@ pub fn load_all(root: &Path) -> Result<BTreeMap<String, Vec<Entry>>, String> {
     Ok(out)
 }
 
-pub fn load(path: &Path) -> Result<Vec<Entry>, String> {
+pub fn load(path: &Path) -> Result<Corpus, String> {
     if !path.exists() {
-        return Ok(Vec::new());
+        return Ok(Corpus::default());
     }
     let raw = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let file: File =
-        toml::from_str(&raw).map_err(|e| format!("{}: cannot parse: {e}", path.display()))?;
-    Ok(file.entries)
+    toml::from_str(&raw).map_err(|e| format!("{}: cannot parse: {e}", path.display()))
 }
 
 /// Write a corpus file, then read it back and compare.
@@ -135,11 +163,11 @@ pub fn load(path: &Path) -> Result<Vec<Entry>, String> {
 /// The comparison is the point. A corpus that cannot reproduce what went into
 /// it is evidence of nothing, so a string mangled by TOML escaping must stop the
 /// write rather than reach the file.
-pub fn save(path: &Path, entries: &[Entry]) -> Result<(), String> {
-    let rendered = render(entries);
-    let parsed: File = toml::from_str(&rendered)
+pub fn save(path: &Path, corpus: &Corpus) -> Result<(), String> {
+    let rendered = render(corpus);
+    let parsed: Corpus = toml::from_str(&rendered)
         .map_err(|e| format!("{}: rendered corpus does not parse: {e}", path.display()))?;
-    if parsed.entries != entries {
+    if &parsed != corpus {
         return Err(format!(
             "{}: an entry does not read back as it was written",
             path.display()
@@ -151,7 +179,8 @@ pub fn save(path: &Path, entries: &[Entry]) -> Result<(), String> {
     std::fs::write(path, rendered).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-fn render(entries: &[Entry]) -> String {
+fn render(corpus: &Corpus) -> String {
+    let entries = &corpus.entries;
     let mut out = String::from(
         "# SPDX-License-Identifier: AGPL-3.0-or-later\n# Copyright (C) 2026 Jaxxen\n\n\
          # Decisions this book quotes, extracted from one conversation.\n\
@@ -191,6 +220,16 @@ fn render(entries: &[Entry]) -> String {
             let _ = writeln!(out, "confidence = {}", string(&quote.confidence));
             let _ = writeln!(out, "excerpt = {}", string(&quote.excerpt));
         }
+    }
+
+    for derived in &corpus.derived {
+        out.push_str("\n[[derived]]\n");
+        let _ = writeln!(out, "key = {}", string(&derived.key));
+        let _ = writeln!(out, "confidence = {}", string(&derived.confidence));
+        let _ = writeln!(out, "statement = {}", string(&derived.statement));
+        let _ = writeln!(out, "time = {}", derived.time);
+        let _ = writeln!(out, "question = {}", string(&derived.question));
+        let _ = writeln!(out, "chose = {}", string(&derived.chose));
     }
     out
 }

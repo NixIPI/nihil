@@ -4,7 +4,7 @@
 
 //! mdBook preprocessor for Nihil's data layer and its decision corpus.
 //!
-//! Two directives are expanded here.
+//! Four directives are expanded here.
 //!
 //! `{{#data <name>}}` becomes a table rendered from `docs/data/<name>.toml`.
 //! Those TOML files are the single source of truth for every enumeration in the
@@ -16,6 +16,16 @@
 //! the provenance the corpus records for it. A quotation exists in one place, so
 //! a chapter cannot drift from the decision it cites — the same argument as the
 //! data layer, applied to evidence.
+//!
+//! `{{#derived <key>}}` becomes the provenance of a statement the assistant
+//! inferred and the author accepted. It quotes nobody, so the block is the
+//! attribution alone; the key is what makes an inference citable, indexable and
+//! supersedable rather than an unattributed assertion in the prose.
+//!
+//! `{{#index <which>}}` becomes one of the book's three indexes — requirements,
+//! commitments, or the decisions behind every quotation. Each is a statement
+//! about the whole book, so each is collected from the book itself rather than
+//! maintained by hand beside it.
 //!
 //! A missing data file, or a key nothing defines, is a hard error. The
 //! specification must not build with a table silently absent or a quote silently
@@ -80,10 +90,28 @@ struct CorpusEntry {
     quotes: Vec<Quotation>,
 }
 
+/// One statement the assistant inferred and the author accepted.
+///
+/// It quotes nobody, so the page shows provenance and nothing else. The
+/// statement itself lives in the corpus, where it can be checked against the
+/// answer that accepted it.
+#[derive(Deserialize, Clone)]
+struct Derivation {
+    key: String,
+    confidence: String,
+    /// The statement as the author read it before accepting it. A derived block
+    /// renders provenance and no words, so the index is where a reader can see
+    /// what was actually agreed to.
+    #[serde(default)]
+    statement: String,
+}
+
 #[derive(Deserialize)]
 struct CorpusFile {
     #[serde(default, rename = "entry")]
     entries: Vec<CorpusEntry>,
+    #[serde(default, rename = "derived")]
+    derived: Vec<Derivation>,
 }
 
 fn main() {
@@ -108,11 +136,14 @@ fn main() {
         .cloned()
         .expect("nihil-mdbook: preprocessor input has no book");
 
+    let (quotes, derived) = corpus(&root.join("corpus"));
     let sources = Sources {
         data: root.join("data"),
-        corpus: corpus(&root.join("corpus")),
+        corpus: quotes,
+        derived,
+        index: survey(&book, &root.join("data")),
     };
-    walk(&mut book, &sources);
+    walk(&mut book, &sources, "");
 
     serde_json::to_writer(std::io::stdout().lock(), &book)
         .expect("nihil-mdbook: failed to emit book");
@@ -121,14 +152,33 @@ fn main() {
 struct Sources {
     data: PathBuf,
     corpus: BTreeMap<String, Quotation>,
+    derived: BTreeMap<String, Derivation>,
+    index: Index,
 }
 
-/// Every quotation the corpus defines, by key.
-fn corpus(dir: &Path) -> BTreeMap<String, Quotation> {
+/// Where every identifier in the book is defined, and where every quote is used.
+///
+/// Collected before anything is expanded, because an index is a statement about
+/// the whole book and a chapter cannot see past itself. Nothing here is written
+/// by hand: an index of what the book contains is exactly the kind of list that
+/// rots the moment it is maintained separately from the thing it indexes.
+#[derive(Default)]
+struct Index {
+    /// Requirements, as `(identifier, statement, chapter, path)`.
+    requirements: Vec<(String, String, String, String)>,
+    /// Commitments, in the same shape.
+    commitments: Vec<(String, String, String, String)>,
+    /// For each corpus key, the chapters citing it as `(chapter, path)`.
+    citations: BTreeMap<String, Vec<(String, String)>>,
+}
+
+/// Every quotation and derived statement the corpus defines, by key.
+fn corpus(dir: &Path) -> (BTreeMap<String, Quotation>, BTreeMap<String, Derivation>) {
     let mut quotes = BTreeMap::new();
+    let mut derived = BTreeMap::new();
     let Ok(listing) = std::fs::read_dir(dir) else {
         // A book with nothing quoted yet is not an error.
-        return quotes;
+        return (quotes, derived);
     };
     for item in listing.flatten() {
         let path = item.path();
@@ -144,24 +194,178 @@ fn corpus(dir: &Path) -> BTreeMap<String, Quotation> {
                 quotes.insert(quote.key.clone(), quote);
             }
         }
+        for statement in file.derived {
+            derived.insert(statement.key.clone(), statement);
+        }
     }
-    quotes
+    (quotes, derived)
+}
+
+/// Read the whole book before any of it is rewritten.
+fn survey(book: &Value, data: &Path) -> Index {
+    let mut index = Index::default();
+    gather(book, &mut index, data);
+    index.requirements.sort();
+    index.commitments.sort();
+    index
+}
+
+fn gather(node: &Value, index: &mut Index, data: &Path) {
+    match node {
+        Value::Object(map) => {
+            let content = map.get("content").and_then(Value::as_str);
+            let path = map.get("path").and_then(Value::as_str);
+            let name = map.get("name").and_then(Value::as_str);
+            if let (Some(content), Some(path), Some(name)) = (content, path, name) {
+                for (id, statement) in definitions(content, "N-") {
+                    index
+                        .requirements
+                        .push((id, statement, name.to_string(), path.to_string()));
+                }
+                for (id, statement) in definitions(content, "C-") {
+                    index
+                        .commitments
+                        .push((id, statement, name.to_string(), path.to_string()));
+                }
+                // A chapter cites a key directly, and again through every
+                // enumeration it renders: the table carries its own provenance,
+                // and the page showing the table is the page resting on it.
+                let mut keys = cited(content);
+                for table in named(content, "{{#data ") {
+                    if let Some(key) = data_key(&data.join(format!("{table}.toml"))) {
+                        keys.push(key);
+                    }
+                }
+                for key in keys {
+                    index
+                        .citations
+                        .entry(key)
+                        .or_default()
+                        .push((name.to_string(), path.to_string()));
+                }
+            }
+            for (_, v) in map.iter() {
+                gather(v, index, data);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                gather(item, index, data);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Every identifier a chapter defines, with the statement that follows it.
+///
+/// A definition is a bolded identifier at the head of a requirement block, which
+/// is the same shape the identifier lint matches on. What follows it on that
+/// line is the statement, so the index can say what a requirement requires
+/// rather than only where it lives.
+fn definitions(content: &str, prefix: &str) -> Vec<(String, String)> {
+    let mut found = Vec::new();
+    let lines: Vec<&str> = content.lines().collect();
+    for (at, line) in lines.iter().enumerate() {
+        let trimmed = line.trim_start();
+        let Some(rest) = trimmed.strip_prefix("**") else {
+            continue;
+        };
+        if !rest.starts_with(prefix) {
+            continue;
+        }
+        let Some(close) = rest.find("**") else { continue };
+        let id = &rest[..close];
+        if !identifier(id, prefix) {
+            continue;
+        }
+        // A requirement is one paragraph, and the source is hard-wrapped, so the
+        // statement runs to the blank line rather than to the end of the line
+        // the identifier happens to sit on.
+        let mut statement = rest[close + 2..]
+            .trim_start()
+            .trim_start_matches(['—', '-', ':'])
+            .trim()
+            .to_string();
+        for continued in lines.iter().skip(at + 1) {
+            if continued.trim().is_empty() {
+                break;
+            }
+            statement.push(' ');
+            statement.push_str(continued.trim());
+        }
+        found.push((id.to_string(), statement));
+    }
+    found
+}
+
+/// `N-<area>-<6 hex>`, or `C-<6 hex>` — the identity is the hex either way.
+fn identifier(id: &str, prefix: &str) -> bool {
+    let Some(rest) = id.strip_prefix(prefix) else {
+        return false;
+    };
+    let hex = match prefix {
+        "N-" => match rest.rsplit_once('-') {
+            Some((area, hex)) if !area.is_empty() => hex,
+            _ => return false,
+        },
+        _ => rest,
+    };
+    hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit() && !c.is_uppercase())
+}
+
+/// Every corpus key a chapter cites directly.
+fn cited(content: &str) -> Vec<String> {
+    let mut keys = Vec::new();
+    for open in ["{{#quote ", "{{#derived "] {
+        keys.extend(named(content, open));
+    }
+    keys
+}
+
+/// Whatever one directive names, wherever it appears.
+fn named(content: &str, open: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut rest = content;
+    while let Some(at) = rest.find(open) {
+        let after = &rest[at + open.len()..];
+        let Some(end) = after.find("}}") else { break };
+        found.push(after[..end].trim().to_string());
+        rest = &after[end + 2..];
+    }
+    found
+}
+
+/// The key an enumeration's provenance names, if the file is readable.
+fn data_key(path: &Path) -> Option<String> {
+    let raw = std::fs::read_to_string(path).ok()?;
+    let parsed: toml::Value = toml::from_str(&raw).ok()?;
+    parsed
+        .get("provenance")?
+        .get("key")?
+        .as_str()
+        .map(str::to_string)
 }
 
 /// Recursively rewrite every chapter's content.
-fn walk(node: &mut Value, sources: &Sources) {
+fn walk(node: &mut Value, sources: &Sources, here: &str) {
     match node {
         Value::Object(map) => {
+            let here = map
+                .get("path")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+                .unwrap_or_else(|| here.to_string());
             if let Some(Value::String(content)) = map.get_mut("content") {
-                *content = expand(content, sources);
+                *content = expand(content, sources, &here);
             }
             for (_, v) in map.iter_mut() {
-                walk(v, sources);
+                walk(v, sources, &here);
             }
         }
         Value::Array(items) => {
             for item in items.iter_mut() {
-                walk(item, sources);
+                walk(item, sources, here);
             }
         }
         _ => {}
@@ -169,16 +373,18 @@ fn walk(node: &mut Value, sources: &Sources) {
 }
 
 /// Replace every directive in one chapter.
-fn expand(content: &str, sources: &Sources) -> String {
+fn expand(content: &str, sources: &Sources, here: &str) -> String {
     const DATA: &str = "{{#data ";
     const QUOTE: &str = "{{#quote ";
+    const DERIVED: &str = "{{#derived ";
+    const INDEX: &str = "{{#index ";
     const CLOSE: &str = "}}";
 
     let mut out = String::with_capacity(content.len());
     let mut rest = content;
 
     loop {
-        let next = [DATA, QUOTE]
+        let next = [DATA, QUOTE, DERIVED, INDEX]
             .iter()
             .filter_map(|open| rest.find(open).map(|at| (at, *open)))
             .min_by_key(|(at, _)| *at);
@@ -193,7 +399,9 @@ fn expand(content: &str, sources: &Sources) -> String {
         out.push_str(&rest[..start]);
         out.push_str(&match open {
             DATA => render(name, sources),
-            _ => quotation(name, sources),
+            QUOTE => quotation(name, sources),
+            DERIVED => derivation(name, sources),
+            _ => index(name, sources, here),
         });
         rest = &after[end + CLOSE.len()..];
     }
@@ -268,12 +476,24 @@ fn provenance(p: &Provenance, sources: &Sources, path: &Path) -> String {
             path.display()
         );
     }
-    match (&p.key, &p.class, &p.confidence) {
-        (Some(key), None, None) => quotation(key, sources),
-        (None, Some(class), Some(confidence)) => attribution(class, confidence, None),
-        _ => panic!(
-            "nihil-mdbook: {}: [provenance] must name a corpus key, or give a \
-             class and confidence for provenance that quotes nothing",
+    if p.class.is_some() || p.confidence.is_some() {
+        panic!(
+            "nihil-mdbook: {}: [provenance] carries a class or confidence of its \
+             own; both belong to the corpus entry the key names, where the answer \
+             that accepted them is recorded too",
+            path.display()
+        );
+    }
+    match &p.key {
+        // A derived enumeration quotes nobody, but it is still something the
+        // author accepted, and the corpus records which answer accepted it.
+        Some(key) if key.starts_with("D-") => derivation(key, sources),
+        Some(key) => quotation(key, sources),
+        None => panic!(
+            "nihil-mdbook: {}: [provenance] must name a corpus key — Q- for a \
+             decision quoted, D- for one inferred and accepted. A class and \
+             confidence alone assert that the author agreed without recording \
+             where they did",
             path.display()
         ),
     }
@@ -306,6 +526,131 @@ fn quotation(key: &str, sources: &Sources) -> String {
     out
 }
 
+/// Render one derived statement's provenance.
+///
+/// Derived provenance quotes nothing — the statement is the requirement the page
+/// has already made — so the block is the attribution alone. The key is what
+/// makes it citable and indexable, and what lets it be superseded like anything
+/// else the book asserts.
+fn derivation(key: &str, sources: &Sources) -> String {
+    let statement = sources.derived.get(key).unwrap_or_else(|| {
+        panic!("nihil-mdbook: {key} is cited here but no entry in docs/corpus defines it")
+    });
+    attribution("Derived", &statement.confidence, Some(key))
+}
+
+/// Render one of the book's indexes.
+///
+/// Three lists, all of them statements about the whole book: what it requires,
+/// what the project commits to, and which decision every quotation came from.
+/// None of them is written by hand.
+fn index(which: &str, sources: &Sources, here: &str) -> String {
+    match which {
+        "requirements" => listing(&sources.index.requirements, here, "Requirement"),
+        "commitments" => listing(&sources.index.commitments, here, "Commitment"),
+        "quotes" => quote_listing(sources, here),
+        "options" => option_listing(sources, here),
+        "derived" => derived_listing(sources, here),
+        other => panic!("nihil-mdbook: {other:?} is not an index this book keeps"),
+    }
+}
+
+fn listing(rows: &[(String, String, String, String)], here: &str, heading: &str) -> String {
+    if rows.is_empty() {
+        return format!("*No {} is defined yet.*\n\n", heading.to_lowercase());
+    }
+    let mut out = format!("| {heading} | Statement | Chapter |\n|---|---|---|\n");
+    for (id, statement, chapter, path) in rows {
+        out.push_str(&format!(
+            "| `{id}` | {} | [{chapter}]({}) |\n",
+            escape(statement),
+            relative(here, path)
+        ));
+    }
+    out.push('\n');
+    out
+}
+
+/// Every statement the assistant inferred and the author accepted.
+///
+/// Kept apart from the quotations deliberately: a quote is something a person
+/// said, and a derived statement is something nobody said. Listing them together
+/// would blur exactly the line the provenance system exists to draw.
+fn derived_listing(sources: &Sources, here: &str) -> String {
+    if sources.derived.is_empty() {
+        return "*No derived statement is recorded yet.*\n\n".to_string();
+    }
+    let mut out = String::from("| Key | Confidence | Statement | Cited by |\n|---|---|---|---|\n");
+    for statement in sources.derived.values() {
+        out.push_str(&format!(
+            "| `{}` | {} | {} | {} |\n",
+            statement.key,
+            statement.confidence,
+            escape(&statement.statement),
+            cited_by(sources, &statement.key, here)
+        ));
+    }
+    out.push('\n');
+    out
+}
+
+/// The author's own words, and only those.
+fn quote_listing(sources: &Sources, here: &str) -> String {
+    listing_of(sources, here, "Q-", "*No decision is quoted yet.*")
+}
+
+/// The options the author chose, whose words the assistant wrote.
+fn option_listing(sources: &Sources, here: &str) -> String {
+    listing_of(sources, here, "O-", "*No option is cited yet.*")
+}
+
+fn listing_of(sources: &Sources, here: &str, prefix: &str, empty: &str) -> String {
+    let rows: Vec<&Quotation> = sources
+        .corpus
+        .values()
+        .filter(|q| q.key.starts_with(prefix))
+        .collect();
+    if rows.is_empty() {
+        return format!("{empty}\n\n");
+    }
+    let mut out = String::from("| Key | Confidence | Cited by |\n|---|---|---|\n");
+    for quote in rows {
+        out.push_str(&format!(
+            "| `{}` | {} | {} |\n",
+            quote.key,
+            quote.confidence,
+            cited_by(sources, &quote.key, here)
+        ));
+    }
+    out.push('\n');
+    out
+}
+
+/// The chapters naming one key, each linked once.
+fn cited_by(sources: &Sources, key: &str, here: &str) -> String {
+    let Some(places) = sources.index.citations.get(key) else {
+        return String::new();
+    };
+    let mut seen: Vec<String> = Vec::new();
+    for (chapter, path) in places {
+        let link = format!("[{chapter}]({})", relative(here, path));
+        if !seen.contains(&link) {
+            seen.push(link);
+        }
+    }
+    seen.join(", ")
+}
+
+/// A link from the chapter holding the index to the chapter being indexed.
+///
+/// mdBook resolves a chapter's links against its own path, and the indexes sit a
+/// directory down from the book root, so the depth of the citing chapter decides
+/// how far back the link has to reach.
+fn relative(here: &str, there: &str) -> String {
+    let depth = here.split('/').count().saturating_sub(1);
+    format!("{}{there}", "../".repeat(depth))
+}
+
 fn attribution(class: &str, confidence: &str, key: Option<&str>) -> String {
     match key {
         Some(key) => format!("> — {class} · {confidence} · {key}\n\n"),
@@ -314,10 +659,53 @@ fn attribution(class: &str, confidence: &str, key: Option<&str>) -> String {
 }
 
 /// Render verbatim text so markdown reproduces it exactly.
+///
+/// Angle brackets outside a code span would be taken for an HTML tag and
+/// swallowed, so they are escaped. Inside one they must not be: markdown already
+/// reproduces a code span literally, and an entity written there is escaped
+/// again and reaches the reader as `&lt;subject&gt;` instead of `<subject>`.
+/// A quote that names `policy.<subject>.nestedNamespaces` in backticks is
+/// ordinary, so this is the common case rather than the exotic one.
 fn escape_html(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
+    let mut out = String::with_capacity(text.len());
+    let chars: Vec<char> = text.chars().collect();
+    let mut i = 0;
+
+    while i < chars.len() {
+        if chars[i] == '`' {
+            // A span opens with a run of backticks and closes with a run of the
+            // same length. An unterminated run is not a span at all.
+            let fence = chars[i..].iter().take_while(|c| **c == '`').count();
+            let mut j = i + fence;
+            let close = loop {
+                if j >= chars.len() {
+                    break None;
+                }
+                if chars[j] == '`' {
+                    let run = chars[j..].iter().take_while(|c| **c == '`').count();
+                    if run == fence {
+                        break Some(j);
+                    }
+                    j += run;
+                    continue;
+                }
+                j += 1;
+            };
+            if let Some(close) = close {
+                out.extend(&chars[i..close + fence]);
+                i = close + fence;
+                continue;
+            }
+        }
+        match chars[i] {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            c => out.push(c),
+        }
+        i += 1;
+    }
+    out
 }
 
 /// Keep cell content from breaking the surrounding table.

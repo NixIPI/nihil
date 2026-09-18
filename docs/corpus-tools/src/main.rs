@@ -42,6 +42,7 @@ fn main() {
         "check" => check::run(&root(&flags)),
         "find" => find(&flags),
         "add" => add(&flags),
+        "derive" => derive(&flags),
         "verify" => verify(&flags),
         "help" | "--help" | "-h" => {
             println!("{USAGE}");
@@ -70,6 +71,12 @@ nihil-corpus <command> [options]
           --excerpt <file> [--fixes <file>] [--chose <label>]
           Copy one message or answer into the corpus and record a quotation of
           it. Prints the key the book should cite.
+
+  derive  --corpus <file> --archive <file> --time <timestamp>
+          [--question <text>] [--chose <label>] [--confidence <note>]
+          --statement <file>
+          Record a statement the assistant inferred and the author accepted,
+          against the answer that accepted it. Prints the key the book cites.
 
   verify  --corpus <file> --archive <file>
           Rebuild every entry from the archive and compare.";
@@ -140,63 +147,69 @@ fn add(flags: &Flags) -> Result<(), String> {
     };
 
     let fresh = built(&archive_path, &time, flags.one("question"), flags.all("chose"))?;
-    let mut entries = corpus::load(&corpus_path)?;
+    let mut file = corpus::load(&corpus_path)?;
 
     // An entry already in the corpus must still be what the archive says, or
     // one of the two has been edited by hand.
-    let position = entries
-        .iter()
-        .position(|e| e.time == fresh.time && e.question == fresh.question);
-    let index = match position {
-        Some(index) => {
-            let existing = &entries[index];
-            let mut rebuilt = fresh.clone();
-            rebuilt.fixes = existing.fixes.clone();
-            rebuilt.quotes = existing.quotes.clone();
-            if *existing != rebuilt {
-                return Err(format!(
-                    "{}: the entry at {time} no longer matches the archive",
-                    corpus_path.display()
-                ));
+    let index = {
+        let entries = &mut file.entries;
+        let position: Option<usize> = entries
+            .iter()
+            .position(|e| e.time == fresh.time && e.question == fresh.question);
+        match position {
+            Some(index) => {
+                let existing = &entries[index];
+                let mut rebuilt = fresh.clone();
+                rebuilt.fixes = existing.fixes.clone();
+                rebuilt.quotes = existing.quotes.clone();
+                if *existing != rebuilt {
+                    return Err(format!(
+                        "{}: the entry at {time} no longer matches the archive",
+                        corpus_path.display()
+                    ));
+                }
+                index
             }
-            index
-        }
-        None => {
-            // A round of questions shares one timestamp, so an entry is found
-            // by what it answers as well as by when it was sent.
-            let (when, asked) = (fresh.time, fresh.question.clone());
-            entries.push(fresh);
-            entries.sort_by(|a, b| {
-                a.time
-                    .to_string()
-                    .cmp(&b.time.to_string())
-                    .then_with(|| a.question.cmp(&b.question))
-            });
-            entries
-                .iter()
-                .position(|e| e.time == when && e.question == asked)
-                .ok_or("the new entry went missing")?
+            None => {
+                // A round of questions shares one timestamp, so an entry is
+                // found by what it answers as well as by when it was sent.
+                let (when, asked) = (fresh.time, fresh.question.clone());
+                entries.push(fresh);
+                entries.sort_by(|a, b| {
+                    a.time
+                        .to_string()
+                        .cmp(&b.time.to_string())
+                        .then_with(|| a.question.cmp(&b.question))
+                });
+                entries
+                    .iter()
+                    .position(|e| e.time == when && e.question == asked)
+                    .ok_or("the new entry went missing")?
+            }
         }
     };
 
     for fix in fixes {
-        if !entries[index].fixes.contains(&fix) {
-            entries[index].fixes.push(fix);
+        if !file.entries[index].fixes.contains(&fix) {
+            file.entries[index].fixes.push(fix);
         }
     }
 
-    let key = allocate(&corpus_path, &entries)?;
+    // An option's text is the assistant's prose that the author picked out of a
+    // list, so it is marked apart from words the author wrote themselves.
+    let prefix = if class == "Selected" { "O-" } else { "Q-" };
+    let key = format!("{prefix}{}", allocate(&corpus_path, &file)?);
     let quotation = Quotation {
         key: key.clone(),
         class,
         confidence,
         excerpt,
     };
-    check::quotation(&entries[index], &quotation)
+    check::quotation(&file.entries[index], &quotation)
         .map_err(|problem| format!("the excerpt was not written: {problem}"))?;
-    entries[index].quotes.push(quotation);
+    file.entries[index].quotes.push(quotation);
 
-    corpus::save(&corpus_path, &entries)?;
+    corpus::save(&corpus_path, &file)?;
     println!("{key}");
     Ok(())
 }
@@ -253,6 +266,60 @@ fn built(
     })
 }
 
+// -------------------------------------------------------------------- derive
+
+/// Record a statement the assistant inferred and the author accepted.
+///
+/// Nobody said it, so there is nothing to excerpt and nothing to match. What
+/// makes it checkable instead is the answer that accepted it: the record is
+/// named here, so `verify` can prove the acceptance happened and was not
+/// assumed. The statement itself is the assistant's prose, kept so that what
+/// the author agreed to is legible years later.
+fn derive(flags: &Flags) -> Result<(), String> {
+    let corpus_path = PathBuf::from(flags.need("corpus")?);
+    let archive_path = flags.need("archive")?;
+    let time = flags.need("time")?;
+    let confidence = flags.one("confidence").unwrap_or("confirmed").to_string();
+    let statement = std::fs::read_to_string(flags.need("statement")?)
+        .map_err(|e| format!("cannot read the statement: {e}"))?;
+    let statement = statement.trim_end_matches('\n').to_string();
+    let chose = flags.one("chose").unwrap_or_default().to_string();
+
+    // The accepting answer must exist, or the record stands for nothing.
+    let record = built(&archive_path, &time, flags.one("question"), Vec::new())?;
+    if !chose.is_empty() && !record.chosen.contains(&chose) && !record.text.contains(&chose) {
+        return Err(format!(
+            "{time} records no choice of {chose:?}; it answered with {:?}",
+            if record.chosen.is_empty() {
+                record.text.clone()
+            } else {
+                record.chosen.join(" + ")
+            }
+        ));
+    }
+
+    let mut file = corpus::load(&corpus_path)?;
+    let key = format!("D-{}", allocate(&corpus_path, &file)?);
+    file.derived.push(corpus::Derived {
+        key: key.clone(),
+        confidence,
+        statement,
+        time: record.time,
+        question: record.question,
+        chose,
+    });
+    file.derived.sort_by(|a, b| {
+        a.time
+            .to_string()
+            .cmp(&b.time.to_string())
+            .then_with(|| a.key.cmp(&b.key))
+    });
+
+    corpus::save(&corpus_path, &file)?;
+    println!("{key}");
+    Ok(())
+}
+
 #[derive(serde::Deserialize)]
 struct FixFile {
     #[serde(default, rename = "fix")]
@@ -271,7 +338,7 @@ fn read_fixes(path: &Path) -> Result<Vec<Fix>, String> {
 /// Six hex digits, from the same pool as requirement identifiers, so matching on
 /// the hex alone stays unambiguous across the whole book. A retired key is never
 /// reused, which is why taken keys are read from the corpus rather than counted.
-fn allocate(corpus_path: &Path, entries: &[Entry]) -> Result<String, String> {
+fn allocate(corpus_path: &Path, pending: &corpus::Corpus) -> Result<String, String> {
     let root = corpus_path
         .parent()
         .and_then(Path::parent)
@@ -279,18 +346,20 @@ fn allocate(corpus_path: &Path, entries: &[Entry]) -> Result<String, String> {
         .unwrap_or(Path::new("."));
 
     let mut taken: Vec<String> = check::hexes_in_book(root)?;
-    for file in corpus::load_all(root)?.values() {
-        for entry in file {
+    let collect = |file: &corpus::Corpus, taken: &mut Vec<String>| {
+        for entry in &file.entries {
             for quote in &entry.quotes {
                 taken.push(hex_of(&quote.key));
             }
         }
-    }
-    for entry in entries {
-        for quote in &entry.quotes {
-            taken.push(hex_of(&quote.key));
+        for derived in &file.derived {
+            taken.push(hex_of(&derived.key));
         }
+    };
+    for file in corpus::load_all(root)?.values() {
+        collect(file, &mut taken);
     }
+    collect(pending, &mut taken);
 
     let mut seed = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -306,7 +375,7 @@ fn allocate(corpus_path: &Path, entries: &[Entry]) -> Result<String, String> {
         z ^= z >> 31;
         let hex = format!("{:06x}", z & 0xFF_FFFF);
         if !taken.contains(&hex) {
-            return Ok(format!("Q-{hex}"));
+            return Ok(hex);
         }
     }
     Err("could not find an unused key".into())
@@ -321,11 +390,12 @@ fn hex_of(key: &str) -> String {
 fn verify(flags: &Flags) -> Result<(), String> {
     let corpus_path = PathBuf::from(flags.need("corpus")?);
     let archive_path = flags.need("archive")?;
-    let entries = corpus::load(&corpus_path)?;
+    let file = corpus::load(&corpus_path)?;
+    let entries = &file.entries;
     let records = archive::read(&archive_path)?;
 
     let mut problems = Vec::new();
-    for entry in &entries {
+    for entry in entries {
         let stamp = entry.time.to_string();
         let found = records.iter().find(|record| {
             let same_time = record
@@ -354,10 +424,41 @@ fn verify(flags: &Flags) -> Result<(), String> {
         }
     }
 
+    // A derived statement has nothing to reproduce, but the answer that accepted
+    // it must be in the archive: an acceptance nobody can find is an assertion.
+    for derived in &file.derived {
+        let stamp = derived.time.to_string();
+        let found = records.iter().find(|record| {
+            let same_time = record
+                .time
+                .parse::<toml::value::Datetime>()
+                .map(|t| t.to_string() == stamp)
+                .unwrap_or(false);
+            same_time && record.question == derived.question
+        });
+        let Some(record) = found else {
+            problems.push(format!(
+                "{}: the archive holds no answer at {stamp} accepting it",
+                derived.key
+            ));
+            continue;
+        };
+        if !derived.chose.is_empty()
+            && !record.chosen.contains(&derived.chose)
+            && !record.text.contains(&derived.chose)
+        {
+            problems.push(format!(
+                "{}: the archive records no choice of {:?}",
+                derived.key, derived.chose
+            ));
+        }
+    }
+
     if problems.is_empty() {
         println!(
-            "corpus: {} entries reproduce {}",
+            "corpus: {} entries and {} derived statements reproduce {}",
             entries.len(),
+            file.derived.len(),
             archive_path
         );
         return Ok(());

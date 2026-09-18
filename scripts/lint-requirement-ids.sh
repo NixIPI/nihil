@@ -9,6 +9,17 @@
 # reading `N-provision-94fd30` are the same requirement, and the mismatched label
 # is reported so it can be repaired rather than silently diverging.
 #
+# A commitment is `C-<6 hex>`: a promise the project makes to somebody outside it
+# rather than something an implementer builds, so it carries no area label — the
+# prefix already says what kind of statement it is. A derived statement is
+# `D-<6 hex>` and is cited rather than defined, since what it records lives in
+# the corpus.
+#
+# All five prefixes — N-, C- and the corpus's Q-, O- and D- — draw from one
+# pool, so that matching on the six digits alone stays unambiguous anywhere in
+# the book. Q- is the author's own words and O- is the text of an option they
+# chose, which the assistant wrote.
+#
 # A definition is a bolded identifier at the head of a requirement block. Any
 # other occurrence is a reference.
 
@@ -21,18 +32,27 @@ src="docs/src"
 [ -d "$src" ] || { echo "requirement-ids: no $src" >&2; exit 1; }
 
 id_re='N-[a-z0-9]+-[0-9a-f]{6}'
+commitment_re='C-[0-9a-f]{6}'
+derived_re='D-[0-9a-f]{6}'
 failures=0
 
 definitions="$(grep -rhoE "\*\*${id_re}\*\*" "$src" 2>/dev/null | tr -d '*' | sort || true)"
 references="$(grep -rhoE "${id_re}" "$src" 2>/dev/null | sort -u || true)"
+commitments="$(grep -rhoE "\*\*${commitment_re}\*\*" "$src" 2>/dev/null | tr -d '*' | sort || true)"
+commitment_refs="$(grep -rhoE "${commitment_re}" "$src" 2>/dev/null | sort -u || true)"
+derived_refs="$(grep -rhoE "${derived_re}" "$src" 2>/dev/null | sort -u || true)"
 
 # --- the hex is the identity: no two definitions may share one -----------------
-if [ -n "$definitions" ]; then
-    dupes="$(printf '%s\n' "$definitions" | sed -E 's/^N-[a-z0-9]+-//' | sort | uniq -d)"
+#
+# Requirements and commitments are both definitions, so the pool they share is
+# checked as one list rather than twice over.
+all_definitions="$(printf '%s\n%s\n' "$definitions" "$commitments" | grep -v '^$' | sort || true)"
+if [ -n "$all_definitions" ]; then
+    dupes="$(printf '%s\n' "$all_definitions" | sed -E 's/^[NC]-([a-z0-9]+-)?//' | sort | uniq -d)"
     if [ -n "$dupes" ]; then
         while IFS= read -r hex; do
             printf 'duplicate identity %s, defined by:\n' "$hex" >&2
-            printf '%s\n' "$definitions" | grep -- "-${hex}\$" | sed 's/^/  /' >&2
+            printf '%s\n' "$all_definitions" | grep -- "-${hex}\$" | sed 's/^/  /' >&2
             failures=$((failures + 1))
         done <<< "$dupes"
     fi
@@ -57,19 +77,47 @@ if [ -n "$references" ]; then
     done <<< "$references"
 fi
 
+# --- every commitment reference must resolve to a definition -------------------
+if [ -n "$commitment_refs" ]; then
+    while IFS= read -r ref; do
+        [ -n "$ref" ] || continue
+        if ! printf '%s\n' "$commitments" | grep -qx -- "$ref"; then
+            printf 'reference to undefined commitment: %s\n' "$ref" >&2
+            failures=$((failures + 1))
+        fi
+    done <<< "$commitment_refs"
+fi
+
+# --- a derived statement is cited here and recorded in the corpus --------------
+#
+# nihil-corpus proves the two cover each other exactly. What is checked here is
+# only that the key is shaped like one, so a typo is caught by the cheap check
+# as well as the thorough one.
+corpus_derived="$(grep -rhoE "key = .D-[0-9a-f]{6}." docs/corpus 2>/dev/null \
+    | grep -oE 'D-[0-9a-f]{6}' | sort -u || true)"
+if [ -n "$derived_refs" ]; then
+    while IFS= read -r ref; do
+        [ -n "$ref" ] || continue
+        if ! printf '%s\n' "$corpus_derived" | grep -qx -- "$ref"; then
+            printf 'derived statement cited but not recorded in docs/corpus: %s\n' "$ref" >&2
+            failures=$((failures + 1))
+        fi
+    done <<< "$derived_refs"
+fi
+
 # --- a quotation's key comes from the same pool --------------------------------
 #
 # A corpus key is `Q-<6 hex>`, drawn from the pool requirement identifiers use,
 # so that matching on the hex alone stays unambiguous everywhere in the book.
 # nihil-corpus checks the corpus against itself; what is checked here is that no
 # requirement has taken a hex a quotation already holds.
-corpus="$(grep -rhoE 'key = .Q-[0-9a-f]{6}.' docs/corpus 2>/dev/null \
+corpus="$(grep -rhoE 'key = .[QOD]-[0-9a-f]{6}.' docs/corpus 2>/dev/null \
     | grep -oE '[0-9a-f]{6}' | sort -u || true)"
-if [ -n "$corpus" ] && [ -n "$definitions" ]; then
+if [ -n "$corpus" ] && [ -n "$all_definitions" ]; then
     while IFS= read -r hex; do
         [ -n "$hex" ] || continue
-        if printf '%s\n' "$definitions" | grep -q -- "-${hex}\$"; then
-            printf 'requirement reuses a corpus key hex: %s\n' "$hex" >&2
+        if printf '%s\n' "$all_definitions" | grep -q -- "-${hex}\$"; then
+            printf 'identifier reuses a corpus key hex: %s\n' "$hex" >&2
             failures=$((failures + 1))
         fi
     done <<< "$corpus"
@@ -81,5 +129,6 @@ if [ "$failures" -gt 0 ]; then
 fi
 
 count="$(printf '%s' "$definitions" | grep -c . || true)"
+promises="$(printf '%s' "$commitments" | grep -c . || true)"
 quotes="$(printf '%s' "$corpus" | grep -c . || true)"
-echo "requirement-ids: ok (${count} defined, ${quotes} corpus key(s) reserved)"
+echo "requirement-ids: ok (${count} requirement(s), ${promises} commitment(s), ${quotes} corpus key(s) reserved)"
