@@ -28,7 +28,9 @@ while IFS= read -r file; do
     fi
 done < <(
     find . \
-        -type d \( -name .git -o -name target -o -name book -o -name result \) -prune -o \
+        -type d \( \
+            -name .git -o -name target -o -name book -o -name result -o -name public \
+        \) -prune -o \
         -type f \( \
             -name '*.md' -o -name '*.nix' -o -name '*.rs' -o -name '*.sh' -o \
             -name '*.toml' -o -name '*.css' -o -name '*.js' -o -name '*.yml' -o \

@@ -1,0 +1,669 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Jaxxen
+
+# Decisions this book quotes, extracted from one conversation.
+# Written by `nihil-corpus`; every entry is reproduced from the archive.
+
+[[entry]]
+time = 2026-07-22T00:04:26.998Z
+question = "Devices still need a declaration model — webcams, gamepads and hidraw aren't admin-gated the way uinput is. Steam needs /dev/hidraw* for controllers."
+chosen = ['Classes plus raw escape hatch']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Named device classes'
+description = "policy.<subject>.devices = [ \"camera\" \"gamepad\" \"hidraw\" ]. Nihil maps classes to node sets so evdev numbering instability and node renaming never reach the config. A class can never be broader than Nihil intends, and dangerous nodes simply have no class — making them unexpressible rather than merely discouraged."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Classes plus raw escape hatch'
+description = 'Named classes as the normal surface, raw paths available for anything unclassified. Same shape as the protocol capabilities decision, so device and protocol grants read alike — and every sharp edge accumulates in the escape hatch, including the ones there are no classes for.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Raw paths only'
+description = 'policy.<subject>.devices lists node paths directly. Nothing hidden behind a mapping, exactly auditable as written — and /dev/input/event7 is not the same device after a reboot, so a working config can silently bind the wrong hardware.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'No device grants in v1'
+description = "The floor's /dev/dri and minimal /dev is all any subject ever gets. No webcams, no controllers, no hidraw. Nothing to design and no way to widen a namespace through a device node — and Steam controllers, webcams and streaming decks all don't work."
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-05fa04'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Classes plus raw escape hatch
+
+Named classes as the normal surface, raw paths available for anything unclassified. Same shape as the protocol capabilities decision, so device and protocol grants read alike — and every sharp edge accumulates in the escape hatch, including the ones there are no classes for.'''
+
+[[entry]]
+time = 2026-07-22T01:59:25.527Z
+question = "What's the client resource-limit model? Floating spam is one case of a class cgroups can't cover."
+chosen = ['Limits plus a defined response']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Per-subject limits in policy'
+description = "policy.default.limits.{toplevels, floating, maxSurfaceSize, shmBytes, subsurfaceDepth} with per-subject overrides, enforced by Nihil, alongside the cgroup limits already in place for memory and pids. Two layers because they protect different things — cgroups protect the system from the subject, Nihil's counters protect Nihil from the subject."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Floating caps only in v1'
+description = 'Implement exactly what you asked for — max count and max size of floating windows — and defer the general model. Smallest surface, addresses the concrete abuse you named, and leaves toplevel count and shm pool size unbounded for v1.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Global limits, not per-subject'
+description = 'One set of limits applied uniformly to every client, in settings rather than policy. Nothing per-app to declare and no policy schema growth — and the limit has to be generous enough for your heaviest app, which makes it generous enough for an attacker.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Limits plus a defined response'
+description = 'Per-subject limits as in option 1, but policy also declares what happens on breach — refuse the request, kill the surface, or terminate the subject — rather than a single hardcoded behavior. Pairs naturally with the failed-attempt lockscreen policy you described.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-0fa21e'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Limits plus a defined response
+
+Per-subject limits as in option 1, but policy also declares what happens on breach — refuse the request, kill the surface, or terminate the subject — rather than a single hardcoded behavior. Pairs naturally with the failed-attempt lockscreen policy you described.'''
+
+[[entry]]
+time = 2026-07-22T05:03:28.745Z
+question = "You wanted \"after X failed attempts, kill all subjects.\" What's the shape of that policy?"
+chosen = ['Declared escalation ladder']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Declared escalation ladder'
+description = "policy.lock.onFailure as an ordered list of { attempts, action } with actions from a defined set — delay, freezeAll, killSubjects, logout, poweroff. Your rule is one rung; the ladder generalizes it and keeps the whole response auditable in one place. Root-owned, so a user at the keyboard can't soften it."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Backoff plus one terminal action'
+description = 'Exponential delay always, plus a single configurable action at a configurable threshold. Covers the case you described with far less schema, and no ordering semantics to define — and no way to express delay, then freeze, then kill.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Backoff only in v1'
+description = "Exponential delay and nothing else; escalation is post-v1. Matches how every other lock screen behaves, nothing destructive can fire from a mistyped password — and the feature that motivated an internal lock screen doesn't ship with it."
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Ladder, plus time-based triggers'
+description = "The escalation ladder as in option 1, and additionally triggerable by duration — locked for longer than N hours escalates on its own. Covers the laptop-left-somewhere case that failed attempts never will, and adds a timer whose firing you won't be present to see."
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-44954f'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Declared escalation ladder
+
+policy.lock.onFailure as an ordered list of { attempts, action } with actions from a defined set — delay, freezeAll, killSubjects, logout, poweroff. Your rule is one rung; the ladder generalizes it and keeps the whole response auditable in one place. Root-owned, so a user at the keyboard can't soften it.'''
+
+[[entry]]
+time = 2026-07-22T08:45:02.187Z
+question = 'Schema shape - you need a subtraction path, not just addition.'
+chosen = ['Per-portal attrset with a mode']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Per-portal attrset with a mode'
+description = 'policy.<subject>.portals.<Name>.mode = allow | prompt | deny, merging over policy.default.portals with subject winning. Fully unambiguous, expresses deny-for-this-subject, and a Nix enum means typos fail at build time. More verbose than lists.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Mirrored lists plus a deny list'
+description = 'policy.<subject>.portals.{alwaysAllowed,permissionRequired,denied} mirroring the same three at default, unioned with denied winning. Keeps your list style and symmetric shape, and three lists have to be checked against each other for contradictions.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Keep your shape, add portals.denied'
+description = 'alwaysAllowed and permissionRequired at default, extraPortals plus denied per subject. Closest to what you wrote and smallest change, and extraPortals stays ambiguous about which mode it adds into.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-4803b9'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Per-portal attrset with a mode
+
+policy.<subject>.portals.<Name>.mode = allow | prompt | deny, merging over policy.default.portals with subject winning. Fully unambiguous, expresses deny-for-this-subject, and a Nix enum means typos fail at build time. More verbose than lists.'''
+
+[[entry]]
+time = 2026-07-25T18:38:41.644Z
+question = 'Mesa lives in /run/opengl-driver, not in any package closure. Same for /bin/sh, fonts, the locale archive, nsswitch.conf, machine-id, hosts and resolv.conf. How do subjects get them?'
+chosen = ['Named sets, pulled by grants']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Named sets, pulled by grants'
+description = 'Nihil defines named system provision sets - graphics, shell, fonts, locale, certs, dns, ipc. Grants pull them automatically: the GPU grant pulls graphics, net pulls dns and certs. Baseline pulls shell, fonts and locale. Named, auditable, and a zero config can enumerate them by name from the baseline attribute.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Inferred into an effective closure'
+description = "The module computes effective closure = package closure + whatever the declared grants imply, with no names exposed. Nothing extra to write and nothing extra to learn - and the contents of a subject's namespace stop being enumerable from the config alone."
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'One flat system set, always present'
+description = 'Everything above is bound unconditionally as part of mechanism, not provision. Simplest possible rule and nothing can be forgotten - and every subject carries GPU drivers and a certificate store whether or not it has the grants to use them.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Explicit per-subject declaration'
+description = "Each subject declares what it needs from a system-paths enum. Maximum declarativity, nothing implicit, and every desktop app's declaration opens with the same six lines before it can render a window."
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-d73883'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Named sets, pulled by grants
+
+Nihil defines named system provision sets - graphics, shell, fonts, locale, certs, dns, ipc. Grants pull them automatically: the GPU grant pulls graphics, net pulls dns and certs. Baseline pulls shell, fonts and locale. Named, auditable, and a zero config can enumerate them by name from the baseline attribute.'''
+
+[[entry]]
+time = 2026-07-26T00:47:25.67Z
+question = '§8.5 says per-subject limits with a declared breach response but never says what is limited.'
+chosen = ['Full set - compositor, storage, prompts']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Full set - compositor, storage, prompts'
+description = 'toplevels, floating count and size, surface dimensions, wl_shm pool bytes, subsurface depth, request rate, storageBytes across all writable paths, and outstanding prompt count. Each with its own declared response. Covers every channel by which a subject can consume something Nihil or the system owns.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Compositor-side only'
+description = "Surfaces, buffers, shm and request rate - the things that consume Nihil's own memory and that cgroups provably cannot cover. Storage and prompts get their own mechanisms elsewhere. Tightly scoped to the argument that justified compositor-side accounting."
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Minimal v1 set'
+description = 'toplevels, floating, shmBytes and storageBytes. Four numbers people can reason about, covering the abuse cases actually observed in practice - and surface dimensions and request rate stay unbounded, which are the cheapest ways to make a compositor allocate.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-0dd101'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Full set - compositor, storage, prompts
+
+toplevels, floating count and size, surface dimensions, wl_shm pool bytes, subsurface depth, request rate, storageBytes across all writable paths, and outstanding prompt count. Each with its own declared response. Covers every channel by which a subject can consume something Nihil or the system owns.'''
+
+[[entry]]
+time = 2026-08-22T05:16:37.624Z
+question = ""
+chosen = []
+text = '''
+my new proposal for the root configuration system:
+
+
+```nix
+# configuration.nix
+{...}:{
+  programs.nihil = {
+    # ...
+    keybinds.configuredBy = "$user";
+    subjects.configuredBy = "$system";
+    policy.configuredBy = "$nixipi";
+    lock.configuredBy = "root";
+    bar.configuredBy = "jaxxen";
+    layout.configuredBy = "1000";
+    # ...
+  };
+}
+```
+
+
+`programs.nihil.*` *only defines what each config module is authorized to be configured by*.
+each item in `programs.nihil` takes one definition as a string that can be of "username", "$special", or "uid":
+
+* "jaxxen" would give the user `jaxxen` full control of that submodule's configuration, and any Nihil running on the system ran by any user will read that submodule's configuration from /home/jaxxen/.config/nihil/$submodule (the default path). in practice, you would only want to use this if you were the only interactive user on the system, or had very specific administrative needs.
+* "root" would give `root` full control—same process applies as the "jaxxen" example did. you would use this if you wanted the submodule's configuration root-only *and want Nihil's config rebuilt separately from the system __and/or are running on non-NixOS__* (more on those things in a minute).
+* "uid" would give the designated uid full control of that submodule's configuration; largely just an alternative to the username route. (will probably be omitted from the design as the path-to-configuration can't be derived from a uid (unless the uid has a definition somewhere else in the config, *then* maybe; otherwise it's not just undeclarative—it's non-functional)).
+* $system makes the nixos configuration manage that submodule the "traditional" way: `programs.nihil.$submodule.*` is able to be configured without a build error. (`if configuredBy != "$system" && programs.nihil.$submodule.* != null; then $buildError`)
+* $nixipi exposes the submodule to be configured and built by NixIPI; functionally similar to how home-manager works.
+* $user gives whatever user is running in a given nihil session full control of the submodule's configuration. works the same way as "username" but dynamic instead of static; and is also per-session (nihil-A running with user jaxxen is configured by jaxxen; nihil-B running with user lisa is configured by lisa).
+
+
+If Nihil has this kind of configuration system, it makes the NixIPI provider a simple implementation rather than theory; and enables Nihil to be used on non-NixOS distros.
+
+the defaults would probably all be $system; with individuals able to switch some (or all) or $user to configure via whatever tool they wish to use (home-manager, a nixipi-based builder (like a mini home-manager scoped to only nihil), etc.), or to whatever else.
+
+thoughts?'''
+option = []
+
+[[entry.fix]]
+from = '`programs.nihil.*` *only defines'
+to = '`[services.desktopManager].nihil.*` *only defines'
+
+[[entry.quote]]
+key = 'Q-2c4801'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = "[...] `[services.desktopManager].nihil.*` *only defines what each config module is authorized to be configured by*. [...] $user gives whatever user is running in a given nihil session full control of the submodule's configuration. [...] If Nihil has this kind of configuration system, it makes the NixIPI provider a simple implementation rather than theory; and enables Nihil to be used on non-NixOS distros. [...]"
+
+[[entry]]
+time = 2026-08-24T23:10:02.113Z
+question = 'noexec is never considered anywhere in the design.'
+chosen = ['Exec becomes part of the path mode']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Exec becomes part of the path mode'
+description = "Modes become ro, rx, rw, rwx, none. The private home, /tmp and /dev/shm default to noexec, the closure is rx, and a dev subject that compiles and runs declares rwx explicitly. Kernel-locked mount flags mean noexec survives into nested namespaces, so it holds against Chromium's and Steam's own sandboxes too."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'noexec on scratch space only'
+description = 'Private home, /tmp and /dev/shm are noexec; path grants are always executable. Blocks the usual staging ground with no new vocabulary — and a rw grant on a project directory is still a place to drop and run a binary.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Separate exec flag per grant'
+description = 'Modes stay ro, rw, none with an independent exec boolean. Orthogonal and explicit — and it is two fields where one enum reads better, and the default value of the flag is an argument on every grant.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'No noexec'
+description = 'Everything a subject can write, it can execute. Nothing to explain and no dev workflow to break — and it leaves the cheapest available hardening on the table for no reason.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-db1bb2'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Exec becomes part of the path mode
+
+Modes become ro, rx, rw, rwx, none. The private home, /tmp and /dev/shm default to noexec, the closure is rx, and a dev subject that compiles and runs declares rwx explicitly. Kernel-locked mount flags mean noexec survives into nested namespaces, so it holds against Chromium's and Steam's own sandboxes too.'''
+
+[[entry]]
+time = 2026-08-31T05:11:50.48Z
+question = 'Four protocols are missing from the base set.'
+chosen = []
+text = "#1, all four—and the same rules apply from all the other protocols we've exposed: sane defaults; gone under `zero = true` and an admin can import them back if they want them"
+fix = []
+
+[[entry.option]]
+label = 'Add syncobj, cursor-shape, xdg_output, tablet'
+description = 'linux-drm-syncobj-v1 is increasingly required by current Mesa paths and by NVIDIA, so its absence is a correctness problem rather than a missing feature. cursor-shape avoids every client shipping cursor bitmaps, xdg_output is needed by anything reasoning about output geometry, and tablet support is otherwise simply absent.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Add syncobj and cursor-shape only'
+description = 'The two that affect correctness and common-case quality. Smaller surface — and drawing tablets do not work at all, and clients that need output geometry have to infer it.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Add all four, tablet as a capability'
+description = 'The first three in the base set; tablet gated behind a named capability since a tablet is an input device with its own reach. Consistent with device classes elsewhere — and a tablet delivers input only to the focused surface like any pointer, so gating it is machinery guarding nothing.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-0afb87'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = "#1 [Add syncobj, cursor-shape, xdg_output, tablet], all four—and the same rules apply from all the other protocols we've exposed: sane defaults; gone under `zero = true` and an admin can import them back if they want them"
+
+[[entry]]
+time = 2026-08-31T06:05:59.06Z
+question = 'Which sections should r3 gain, beyond rewriting what already exists?'
+chosen = ['Renderer architecture', 'Shell and widget architecture', 'Explicit out-of-scope list', 'Performance budget and security disclosure']
+text = '''
+Everything; document everything—*but not in a plain markdown file*.
+
+I'm inverting how documentation will work. Not "plan -> build & document along the way"; but "comprehensive document specifying everything about Nihil -> build Nihil off of what the docs says it is". The primary distinction is to not document the code, but to code the document.
+
+Give me the MCQs you need to determine how this documentation should be, and do not write it until i give a very explicit "OK"—not when i answer your last MCQ.'''
+
+[[entry.option]]
+label = 'Renderer architecture'
+description = 'The scene-graph seam, the headless backend, wgpu-hal boundaries for dmabuf import and DRM scanout, quality tiers for GPU versus software, and the v1.1 browser client as the stated justification for the abstraction. Currently one line in Still Open, and it is now one of the most-decided areas in the design.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Shell and widget architecture'
+description = 'Native component enumeration, subject widgets as placed windows, the input policy, placements versus slots, coverage caps, shell config contents. None of this exists in r2 at all — it is the largest single addition.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Explicit out-of-scope list'
+description = "Multi-seat, HDR and colour management, VRR, session restore, Wayland protocol version policy, and application rendering on a remote client's GPU. Currently absent rather than declined, which reads as oversight rather than decision."
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Performance budget and security disclosure'
+description = 'Spawn latency, frame scheduling, damage tracking, cost per subject, quality tiers — plus how to report a vulnerability and what the response commitment is. Both are conspicuous by absence in a project making this claim.'
+preview = ""
+recommended = false
+
+[[entry.fix]]
+from = "along the way\"; but \""
+to = "along the way\", but \""
+
+[[entry.fix]]
+from = 'the docs says it is'
+to = 'the docs say it is'
+
+[[entry.quote]]
+key = 'Q-a431ac'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = "[...] I'm inverting how documentation will work. Not \"plan -> build & document along the way\", but \"[create a] comprehensive document specifying everything about Nihil -> build Nihil off of what the docs say it is\". The primary distinction is to not document the code, but to code the document. [...]"
+
+[[entry]]
+time = 2026-08-31T06:26:29.509Z
+question = 'How are normative requirements distinguished from rationale?'
+chosen = []
+text = '''
+#3. Reasoning:
+
+Human quotes will be documented; RFC 2119 statements will be derived from said quotes and resolutions in a conversation and be documented alongside. Semi-unusual style, but I think this is the type of thing we need given the AI factor.
+
+In an example like this, you will extract every statement I've made in my exact words, use [] to fill in details when necessary, and write the documentation by converting the decisions into RFC 2119 style, quoting me, and writing the bulk details in the body of each page using all of the information you have.
+
+One additional note: I think honesty is important here and we should have a page at the end that explains how this format of documentation is working; and in small, fine text at the bottom of each page we should have a notice of "Documentation assisted by AI—fact-check from the quotes and the code.".'''
+fix = []
+
+[[entry.option]]
+label = 'Numbered requirement blocks, rationale adjacent'
+description = 'Each normative statement is a numbered, quotable block; the rationale sits immediately around it in prose. Preserves what makes the current document good — every decision carries its why — while making the requirements extractable, countable and referenceable. The numbering is also the traceability scheme, for free.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'RFC 2119 keywords inline'
+description = 'MUST, SHALL, SHOULD, MAY in running prose, with rationale in callouts. Lightest possible authoring burden and familiar to anyone who has read an RFC — and requirements cannot be enumerated or counted without parsing prose.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Both — numbered blocks using RFC keywords'
+description = 'Numbered blocks whose text uses MUST and SHOULD precisely. Maximum rigour and the strength of each requirement is unambiguous — and it is the heaviest authoring discipline, on a document one person is writing.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Careful prose, no formal marking'
+description = 'Write precisely and trust the reader. Fastest to author and reads best — and there is then no mechanical answer to which parts the code must conform to, which is the thing spec-first depends on.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-cb5a0f'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = '[...] Human quotes will be documented; RFC 2119 statements will be derived from said quotes and resolutions in a conversation and be documented alongside. [...]'
+
+[[entry.quote]]
+key = 'Q-446129'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = "[...] I think honesty is important here and we should have a page at the end that explains how this format of documentation is working; and in small, fine text at the bottom of each page we should have a notice of \"Documentation assisted by AI—fact-check from the quotes and the code.\"."
+
+[[entry]]
+time = 2026-08-31T06:26:29.509Z
+question = 'What does the specification govern?'
+chosen = []
+text = "Nihil itself should be 100% derivable from the documentation. For v1 internals that genuinely don't need to be in *human*-readable documentation and would objectively be better off in a v1-implementation.md file for the initial commit and for you to go off of when building and don't have access to this conversation, then I think that's fine. Analyze this though."
+fix = []
+
+[[entry.option]]
+label = 'Observable behaviour and contracts'
+description = "The spec is authoritative for config schema, on-disk formats, protocol surfaces, security properties, UI behaviour and the seams between components. Internals — data structures, algorithms, module layout — are the implementation's business. A contract rather than a straitjacket, and it stays true as the code is refactored."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Everything, internals included'
+description = 'The spec describes architecture down to component boundaries and key algorithms. Nothing about the system is undocumented and a second implementation is possible — and every refactor becomes a spec change, which is the discipline most likely to be abandoned first.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Contracts, plus architecture as informative'
+description = 'Normative for observable behaviour; architecture and internals documented as informative chapters that carry no conformance obligation. Everything is written down, only some of it binds — and the boundary between the two needs policing on every edit.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-5c7828'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = 'Nihil itself should be 100% derivable from the documentation. [...]'
+
+[[entry]]
+time = 2026-08-31T06:26:29.509Z
+question = 'What form does the specification take?'
+chosen = ['mdBook plus a machine-readable data layer']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'mdBook plus a machine-readable data layer'
+description = 'Prose chapters in markdown, and every enumeration — capabilities, device classes, provision sets, limits, ctl verbs, portal modes, protocol base set, option schema — lives in TOML or JSON that both the book and the code consume. The parts most likely to drift cannot drift, because there is one copy. Nix-buildable as a derivation.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'mdBook, everything in prose'
+description = 'One book, all content authored as markdown including the tables. Searchable, cross-referenced, versioned, nothing to generate — and the enumerations exist twice once code is written, which is exactly where doc and code separate first.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Plain docs tree, no build system'
+description = 'Numbered markdown files in docs/, read on GitHub. Zero tooling, zero build step, works in any editor — and no search, no cross-reference checking, and a 4000-line specification with no navigation.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Single file, as now'
+description = "Keep DESIGN.md and grow it. Nothing to set up and everything is in one place — and r3 is already four times r2's length, which is past the point a single file is navigable."
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-f785ab'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+mdBook plus a machine-readable data layer
+
+Prose chapters in markdown, and every enumeration — capabilities, device classes, provision sets, limits, ctl verbs, portal modes, protocol base set, option schema — lives in TOML or JSON that both the book and the code consume. The parts most likely to drift cannot drift, because there is one copy. Nix-buildable as a derivation.'''
+
+[[entry]]
+time = 2026-08-31T06:41:20.053Z
+question = 'How is provenance marked, given three different classes of decision?'
+chosen = ['Three markers, plus a confidence note']
+text = '''
+#4 for maximum accuracy and hallucination resistance. A PR that has poorly-documented spec updates and quotes and contains changes that aren't clearly AI vs human is just a PR that needs fixing.
+
+CLAUDE.md should of course have the invariables we've been defining here very explicitly lain out in such a way that any Claude, regardless of the existing context, knows what to do, how to do it right, and how not to do things.'''
+fix = []
+
+[[entry.option]]
+label = 'Three markers: Stated, Selected, Derived'
+description = 'Stated quotes your words verbatim. Selected quotes the option text and attributes it as authored by the assistant, chosen by you. Derived marks what was inferred and accepted without explicit ratification. Honest about which is which, and a reader can weight them differently — which is the whole point of showing provenance at all.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Two: Stated and Derived'
+description = 'Your words versus everything else. Simpler to author and to read, and the distinction that matters most is preserved — and selecting from options is a real decision that reads as merely derived, which understates your authorship.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Stated only, elsewhere silent'
+description = "Quote your words where they exist; requirements with no quote simply carry none. No taxonomy to maintain and no misattribution possible — and most requirements then have no visible provenance, so the format's central promise applies to a minority of the document."
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Three markers, plus a confidence note'
+description = 'The three classes, and Derived requirements additionally note whether they were explicitly confirmed or accepted by silence. Maximum precision about what you actually agreed to — and it is a fourth axis on every requirement.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-ab78a9'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Three markers, plus a confidence note
+
+The three classes, and Derived requirements additionally note whether they were explicitly confirmed or accepted by silence. Maximum precision about what you actually agreed to — and it is a fourth axis on every requirement.'''
+
+[[entry]]
+time = 2026-08-31T06:41:20.053Z
+question = 'Where do the quotes sit?'
+chosen = []
+text = 'What about a toggle that the reader can select; with quotes showing by default and a button that switches the docs to appendix-quoting mode where linked quotes are in superscript [X]?'
+
+[[entry.option]]
+label = 'Inline with each requirement'
+description = 'The quote sits immediately beside the requirement it produced, so provenance is unavoidable rather than something you go looking for. Bulks up every page — with roughly two hundred requirements this is a lot of quoted text — but that visibility is the point of the format.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Appendix, requirements link to it'
+description = 'Chapters read as clean specification; a provenance appendix carries every quote, cross-referenced by requirement number. Far more readable prose and the record is complete — and provenance becomes a click away, which means most readers never see it.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Inline for Stated, appendix for the rest'
+description = 'Your own words appear beside their requirement; selected and derived provenance lives in the appendix. Keeps the strongest evidence visible without doubling the page — and the inline/appendix split becomes a second signal about which class a requirement is.'
+preview = ""
+recommended = false
+
+[[entry.fix]]
+from = 'reader can select; with quotes'
+to = 'reader can select, with quotes'
+
+[[entry.quote]]
+key = 'Q-5ee479'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = 'What about a toggle that the reader can select, with quotes showing by default and a button that switches the docs to appendix-quoting mode where linked quotes are in superscript [X]?'
+
+[[entry]]
+time = 2026-08-31T07:27:43.21Z
+question = 'What is the area taxonomy? It is baked into every ID forever, so coarser is safer.'
+chosen = []
+text = "Post-v1 there's going to be more and more types of parts of Nihil. v1.1 alone introduces several, and future versions will continue to introduce them. Sometimes a committer may misname their tag as well. So here's my thought—the hex is the source of truth, the type is editable and purely for recognizability."
+fix = []
+
+[[entry.option]]
+label = 'Nine coarse areas'
+description = 'model, config, isolation, provision, session, shell, render, lifecycle, system. Broad enough that chapters can be reorganised without an ID lying about where its requirement lives, specific enough that N-provision-94fd30 tells you something. Nine is small enough to hold in your head.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Fourteen areas matching chapters'
+description = 'One area per chapter — threat, policy, tiers, namespaces, paths, devices, portals, layout, zoom, widgets, renderer, lock, control, prerequisites. IDs point almost exactly at their chapter — and merging or splitting a chapter later leaves IDs permanently mislabelled.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Five very coarse areas'
+description = 'model, policy, runtime, interface, system. Almost impossible to get wrong and the taxonomy will never need revising — and the area carries so little information that IDs are effectively opaque, which is most of the reason to include it.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-9f5298'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = '[...] the hex is the source of truth, the type is editable and purely for recognizability.'
+
+[[entry]]
+time = 2026-08-31T08:36:51.296Z
+question = 'Where does the scope vocabulary live?'
+chosen = ['In the data layer, shared with ID areas']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'In the data layer, shared with ID areas'
+description = 'One TOML file lists valid scopes — the nine ID areas plus repo scopes like git, flake, ci, docs, theme, preprocessor. CI lints commit subjects against it, the book renders it, and `N-isolation-*` and `isolation:` provably use the same word. One more thing that cannot drift.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Documented in CLAUDE.md, not enforced'
+description = 'A list in the contributor rules, checked by review rather than CI. Nothing to build and easy to extend mid-work — and unenforced vocabularies acquire synonyms, so `compositor` and `comp` end up both in the history.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Free-form'
+description = 'Scopes are conventional by example, with no list anywhere. Zero friction and new areas need no ceremony — and grepping history by area stops being reliable, which is most of the value of having scopes.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-83c864'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+In the data layer, shared with ID areas
+
+One TOML file lists valid scopes — the nine ID areas plus repo scopes like git, flake, ci, docs, theme, preprocessor. CI lints commit subjects against it, the book renders it, and `N-isolation-*` and `isolation:` provably use the same word. One more thing that cannot drift.'''

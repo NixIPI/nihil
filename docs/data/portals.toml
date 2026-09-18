@@ -14,14 +14,7 @@ columns = ["portal", "default", "notes"]
 headers = ["Portal", "Default", "Notes"]
 
 [provenance]
-class = "Selected"
-confidence = "confirmed"
-quote = """
-Per-portal attrset with a mode
-
-policy.<subject>.portals.<Name>.mode = allow | prompt | deny, merging over
-policy.default.portals with subject winning. Fully unambiguous, expresses
-deny-for-this-subject, and a Nix enum means typos fail at build time."""
+key = "Q-4803b9"
 
 [[entry]]
 portal = "Settings"

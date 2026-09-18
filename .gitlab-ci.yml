@@ -33,6 +33,11 @@ lint:quotes:
   script:
     - nix develop --command bash scripts/lint-quotes.sh
 
+lint:corpus:
+  stage: lint
+  script:
+    - nix develop --command bash scripts/lint-corpus.sh
+
 lint:commit-scopes:
   stage: lint
   script:
@@ -58,7 +63,10 @@ build:book:
   stage: build
   script:
     - nix build .#book
+    # -L dereferences the store symlink, and the store is read-only, so the copy
+    # is too. Left that way it cannot be cleaned up by whoever runs this locally.
     - cp -rL result public
+    - chmod -R u+w public
   artifacts:
     paths:
       - public

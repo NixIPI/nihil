@@ -15,14 +15,7 @@ columns = ["limit", "bounds"]
 headers = ["Limit", "Bounds"]
 
 [provenance]
-class = "Selected"
-confidence = "confirmed"
-quote = """
-Full set — compositor, storage, prompts
-
-toplevels, floating count and size, surface dimensions, wl_shm pool bytes,
-subsurface depth, request rate, storageBytes across all writable paths, and
-outstanding prompt count. Each with its own declared response."""
+key = "Q-0dd101"
 
 [[entry]]
 limit = "toplevels"

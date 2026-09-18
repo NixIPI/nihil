@@ -4,12 +4,7 @@
 
 # Enumerations
 
-> mdBook plus a machine-readable data layer — Prose chapters in markdown, and
-> every enumeration [...] lives in TOML or JSON that both the book and the code
-> consume. The parts most likely to drift cannot drift, because there is one
-> copy.
->
-> — Selected · confirmed
+{{#quote Q-f785ab}}
 
 Every table on this page is rendered from `docs/data/`. Those TOML files are the
 single source of truth: the book renders them here and the NixOS module reads

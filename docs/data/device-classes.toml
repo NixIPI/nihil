@@ -13,13 +13,7 @@ columns = ["class", "nodes", "notes"]
 headers = ["Class", "Nodes", "Notes"]
 
 [provenance]
-class = "Selected"
-confidence = "confirmed"
-quote = """
-Classes plus raw escape hatch
-
-Named classes as the normal surface, with raw paths available for anything
-Nihil hasn't classified."""
+key = "Q-05fa04"
 
 [[entry]]
 class = "gpu"

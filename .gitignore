@@ -3,6 +3,7 @@
 
 /result
 /result-*
+/public
 /target
 /docs/book
 .direnv/

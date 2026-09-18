@@ -57,10 +57,29 @@ if [ -n "$references" ]; then
     done <<< "$references"
 fi
 
+# --- a quotation's key comes from the same pool --------------------------------
+#
+# A corpus key is `Q-<6 hex>`, drawn from the pool requirement identifiers use,
+# so that matching on the hex alone stays unambiguous everywhere in the book.
+# nihil-corpus checks the corpus against itself; what is checked here is that no
+# requirement has taken a hex a quotation already holds.
+corpus="$(grep -rhoE 'key = .Q-[0-9a-f]{6}.' docs/corpus 2>/dev/null \
+    | grep -oE '[0-9a-f]{6}' | sort -u || true)"
+if [ -n "$corpus" ] && [ -n "$definitions" ]; then
+    while IFS= read -r hex; do
+        [ -n "$hex" ] || continue
+        if printf '%s\n' "$definitions" | grep -q -- "-${hex}\$"; then
+            printf 'requirement reuses a corpus key hex: %s\n' "$hex" >&2
+            failures=$((failures + 1))
+        fi
+    done <<< "$corpus"
+fi
+
 if [ "$failures" -gt 0 ]; then
     printf '\n%d requirement identifier problem(s).\n' "$failures" >&2
     exit 1
 fi
 
 count="$(printf '%s' "$definitions" | grep -c . || true)"
-echo "requirement-ids: ok (${count} defined)"
+quotes="$(printf '%s' "$corpus" | grep -c . || true)"
+echo "requirement-ids: ok (${count} defined, ${quotes} corpus key(s) reserved)"

@@ -11,14 +11,7 @@ columns = ["scope", "kind", "covers"]
 headers = ["Scope", "Kind", "Covers"]
 
 [provenance]
-class = "Selected"
-confidence = "confirmed"
-quote = """
-In the data layer, shared with ID areas
-
-One TOML file lists valid scopes [...]. CI lints commit subjects against it,
-the book renders it, and N-isolation-* and isolation: provably use the same
-word."""
+key = "Q-83c864"
 
 [[entry]]
 scope = "model"

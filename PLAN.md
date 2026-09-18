@@ -26,37 +26,40 @@ Not carried by this repository:
 - **GitHub mirror** — `nixipi/nihil` on GitLab is primary; GitHub is a mirror
   for visibility only.
 
-## Handoff: the corpus session
+## The decision corpus
 
-The book is written from a decision corpus, not from conversation memory.
+The book is written from a decision corpus rather than from conversation memory.
 Compaction paraphrases and drops exact wording, and a paraphrased quote presented
-as **Stated** is the worst failure possible here. Everything below must be
-resolved by a fresh session reading the conversation export from disk.
+as **Stated** is the worst failure possible here. `CLAUDE.md` carries the rules
+for writing and extracting; this is the state of the work.
 
-**Scope.** The corpus is extracted from the root design conversation only. It is
-situational, not standing policy: future contributors are not expected to commit
-conversation corpora.
+**Settled.** One TOML file per conversation under `docs/corpus/`, holding exactly
+what the book cites — every entry cited, every cited key defined. Entries are
+extracted with `nihil-corpus`, arrive in the same commit as the part that cites
+them, and are checked by `nihil-corpus check`, which reads nothing but the
+repository and so can run in CI. `docs/corpus/root.toml` covers the root design
+conversation.
 
-**Corpus format — undecided.** Needs a defined shape before extraction starts,
-not invented mid-way. At minimum per entry: verbatim text, class, confidence,
-what it settled, and a stable key requirements can reference.
+**Scope.** Situational, not standing policy. The conversations documented for v1
+are the maintainer's own, committed from one machine. Future contributors are not
+expected to commit conversation corpora: a quote from a decision with no corpus
+entry names its source in its attribution instead.
 
-**Lint scope — must change.** "Every quote must appear verbatim in the corpus"
-breaks the moment a requirement comes from any other source. The workable rule:
-a quote that *claims* corpus backing must match it exactly; a quote without
-backing is reported as unverifiable rather than failing the build.
+**The archives** live outside the repository and are never committed. A session
+that needs to extract asks for the path to the one it needs, and reads nothing
+else outside the repository.
 
-**Known fidelity defects in `docs/data/`**, all in **Selected** quotes, all
-needing the export to fix correctly rather than from recall:
+**Fidelity defects in the quotes, now repaired.** Every quote the book carried
+was re-extracted from the archive and checked against it:
 
-- **A hyphen became an em-dash in at least one label.** The `limits` option was
-  labelled `Full set - compositor, storage, prompts` with a hyphen-minus; the
-  data file has an em-dash. How many other labels were converted is unknown.
-- **Counterpoint clauses were elided without `[...]`.** Most options ended with a
-  deliberate tradeoff clause, which was dropped unmarked, making each option
-  read as one-sided when it was written balanced.
-- The invented dash joining each option's label to its description has already
-  been removed; label and description are now separate paragraphs.
+- Counterpoint clauses that had been dropped unmarked are back. Most options
+  ended with a deliberate trade-off, which made each one read as one-sided when
+  it was written balanced.
+- The `limits` option label is a hyphen again, not an em-dash.
+- The `device-classes` quote came from a round that was never answered. It now
+  quotes the option that was actually chosen, whose wording differs.
+- The ownership quote has its backticks and italics back, with
+  `[services.desktopManager]` recorded as a replacement of `programs`.
 
 **Security disclosure chapter.** `method/security.md` must carry the reporting
 key, its fingerprint, and the decision behind it. `SECURITY.md` at the root

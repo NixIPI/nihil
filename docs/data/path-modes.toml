@@ -11,14 +11,7 @@ columns = ["mode", "meaning"]
 headers = ["Mode", "Meaning"]
 
 [provenance]
-class = "Selected"
-confidence = "confirmed"
-quote = """
-Exec becomes part of the path mode
-
-Modes become ro, rx, rw, rwx, none. The private home, /tmp and /dev/shm
-default to noexec, the closure is rx, and a dev subject that compiles and
-runs declares rwx explicitly."""
+key = "Q-db1bb2"
 
 [[entry]]
 mode = "ro"

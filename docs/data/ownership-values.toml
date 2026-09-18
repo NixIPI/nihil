@@ -12,15 +12,7 @@ columns = ["value", "author", "artifact"]
 headers = ["Value", "Authored by", "Artifact location"]
 
 [provenance]
-class = "Stated"
-confidence = "confirmed"
-quote = """
-[services.desktopManager].nihil.* only defines what each config module is authorized to be
-configured by. [...] $user gives whatever user is running in a given nihil
-session full control of the submodule's configuration. [...] If Nihil has
-this kind of configuration system, it makes the NixIPI provider a simple
-implementation rather than theory; and enables Nihil to be used on
-non-NixOS distros."""
+key = "Q-2c4801"
 
 [[entry]]
 value = "`$system`"

@@ -7,14 +7,7 @@ columns = ["response", "effect"]
 headers = ["Response", "Effect"]
 
 [provenance]
-class = "Selected"
-confidence = "confirmed"
-quote = """
-Limits plus a defined response
-
-Per-subject limits, but policy also declares what happens on breach — refuse
-the request, kill the surface, or terminate the subject — rather than a
-single hardcoded behaviour."""
+key = "Q-0fa21e"
 
 [[entry]]
 response = "report"

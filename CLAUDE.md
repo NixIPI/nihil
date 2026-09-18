@@ -34,7 +34,8 @@ does not already imply, that is a specification gap, not a plan entry.
    from a recorded human decision. If no decision exists, ask for one.
 
 2. **Never write a requirement without provenance.** Every requirement block
-   carries a provenance marker and, where one exists, a verbatim quote.
+   carries a provenance marker and, where one exists, a quote cited from the
+   decision corpus by key. See *The decision corpus* below.
 
 3. **Never present derived content as stated.** Three classes, always distinct:
 
@@ -106,6 +107,78 @@ does not already imply, that is a specification gap, not a plan entry.
 8. **Superseded requirements leave their chapter.** They move to the Changelog
    chapter carrying their ID, their original text, what replaced them, and the
    provenance of the decision that changed them.
+
+## The decision corpus
+
+**Never write a quote into a chapter.** Quotes live in `docs/corpus/`, one TOML
+file per conversation — `root.toml` is the root design conversation — and the
+book cites one by key:
+
+```
+{{#quote Q-4e1a9b}}
+```
+
+A data file cites one the same way, with `key = "Q-4e1a9b"` in its
+`[provenance]` block. **Derived** provenance quotes nothing, so it stays in the
+data file as `class` and `confidence`.
+
+The corpus holds **exactly what the book cites**: every key the book names has an
+entry, and every entry is cited by something. `nihil-corpus check` proves both
+directions, reads nothing but the repository, and runs in CI.
+
+### Extracting
+
+Entries arrive with the part that cites them, in the same commit, and are
+extracted rather than typed:
+
+```
+nihil-corpus find --archive <conversation.jsonl> --grep "<phrase>"
+nihil-corpus add  --corpus docs/corpus/root.toml --archive <conversation.jsonl> \
+    --time <timestamp> --question "<the question answered>" \
+    --class Stated --excerpt <file> [--fixes <file>] [--chose "<label>"]
+```
+
+The archive is a conversation export. It lives outside the repository, is never
+committed, and holds far more than the author's words. **Ask the user for its
+path. Never guess it, and never read anything else outside the repository.**
+
+An entry is one message or one answer, kept whole, holding only the author's
+words and the questions and options they answered. A quotation is one use of an
+entry: the excerpt as the page shows it, its class, its confidence and its key.
+One entry can carry several quotations, and a typed answer that picked an option
+backs a Stated quote of the author's words and a Selected quote of the option.
+
+### Excerpt rules
+
+All of these are checked mechanically, and `add` refuses an excerpt that breaks
+them:
+
+- **Every cut is marked `[...]`** — including one at the start or the end.
+- **A silent grammar fix is recorded** as a `[[entry.fix]]`. Its `from` must
+  appear exactly once in the entry, so a fix names one place.
+- **A bracket that replaces words is a fix too** — `[services.desktopManager]`
+  for `programs`. A bracket that only adds words, such as `[create a]`, covers
+  nothing and needs no fix.
+- **`(Recommended)` is not text.** The extractor lifts it into
+  `recommended = true`, so it is never quoted and never needs a mark. A tag
+  carrying words of its own — `(Recommended for v1)` — is reasoning: it stays in
+  the option's text and is quoted or cut like anything else.
+- **Stated comes from the author's own words; Selected from an option they
+  chose.** Where a typed answer picked an option by number, `--chose` records
+  which option that was.
+- **Keys are `Q-<6 hex>`**, from the same pool as requirement identifiers, so
+  matching on the hex alone stays unambiguous. Never reuse a retired key.
+
+A quote from a decision with no corpus entry must name its source in its
+attribution line, or the build fails.
+
+`nihil-corpus verify --corpus <file> --archive <file>` rebuilds every entry from
+its archive and compares. Run it whenever an archive is at hand; CI cannot.
+
+**A book that builds is not a book whose quotes were checked.** The preprocessor
+renders what the corpus says and stops only at a key nothing defines, so a quote
+that no longer matches its entry builds cleanly. `./ci.sh` runs every job the
+pipeline defines, this check included; run it before proposing any commit.
 
 ## Commits
 

@@ -11,12 +11,7 @@ columns = ["protocol", "notes"]
 headers = ["Protocol", "Notes"]
 
 [provenance]
-class = "Stated"
-confidence = "confirmed"
-quote = """
-#1 [Add syncobj, cursor-shape, xdg_output, tablet], all four—and the same
-rules apply from all the other protocols we've exposed: sane defaults; gone
-under `zero = true` and an admin can import them back if they want them"""
+key = "Q-0afb87"
 
 [[entry]]
 protocol = "wl_compositor, wl_subcompositor, wl_shm"

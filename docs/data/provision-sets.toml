@@ -13,14 +13,7 @@ columns = ["set", "contents", "pulled_by"]
 headers = ["Set", "Contents", "Pulled by"]
 
 [provenance]
-class = "Selected"
-confidence = "confirmed"
-quote = """
-Named sets, pulled by grants
-
-Nihil defines named system provision sets. Grants pull them automatically:
-the GPU grant pulls graphics, net pulls dns and certs. Named, auditable, and
-a zero config can enumerate them by name from the baseline attribute."""
+key = "Q-d73883"
 
 [[entry]]
 set = "shell"

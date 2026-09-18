@@ -12,11 +12,7 @@ columns = ["area", "covers"]
 headers = ["Area", "Covers"]
 
 [provenance]
-class = "Stated"
-confidence = "confirmed"
-quote = """
-the hex is the source of truth, the type is editable and purely for
-recognizability"""
+key = "Q-9f5298"
 
 [[entry]]
 area = "model"

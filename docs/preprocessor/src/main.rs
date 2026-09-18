@@ -2,16 +2,24 @@
  * Copyright (C) 2026 Jaxxen
  */
 
-//! mdBook preprocessor for Nihil's data layer.
+//! mdBook preprocessor for Nihil's data layer and its decision corpus.
 //!
-//! Replaces `{{#data <name>}}` in any chapter with a table rendered from
-//! `docs/data/<name>.toml`. Those TOML files are the single source of truth for
-//! every enumeration in the specification: the book renders them here and the
-//! NixOS module reads the same files. Nothing that appears in the data layer is
-//! ever hand-written into a chapter.
+//! Two directives are expanded here.
 //!
-//! A missing or malformed data file is a hard error. The specification must not
-//! build with a table silently absent.
+//! `{{#data <name>}}` becomes a table rendered from `docs/data/<name>.toml`.
+//! Those TOML files are the single source of truth for every enumeration in the
+//! specification: the book renders them here and the NixOS module reads the same
+//! files. Nothing that appears in the data layer is ever hand-written into a
+//! chapter.
+//!
+//! `{{#quote <key>}}` becomes a quote rendered from `docs/corpus/*.toml`, with
+//! the provenance the corpus records for it. A quotation exists in one place, so
+//! a chapter cannot drift from the decision it cites — the same argument as the
+//! data layer, applied to evidence.
+//!
+//! A missing data file, or a key nothing defines, is a hard error. The
+//! specification must not build with a table silently absent or a quote silently
+//! gone.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -23,16 +31,20 @@ use serde_json::Value;
 ///
 /// The specification records the provenance of everything it asserts, and the
 /// data layer is no exception: an enumeration is a decision, not a fact of
-/// nature. `quote` is absent for a **Derived** entry, which by definition has no
-/// words of its own to quote.
+/// nature. A **Derived** enumeration has no words of its own to quote and says
+/// so with `class` and `confidence`; everything else names a corpus key, and the
+/// quote comes from there.
 #[derive(Deserialize)]
 struct Provenance {
-    /// `Stated`, `Selected` or `Derived`.
-    class: String,
+    /// `Q-` and six hex digits, naming the decision in `docs/corpus/`.
+    key: Option<String>,
+    /// `Derived`, for provenance that quotes nothing.
+    class: Option<String>,
     /// `confirmed` or `unopposed`.
-    confidence: String,
-    /// The author's words, or the option text that was selected.
-    quote: Option<String>,
+    confidence: Option<String>,
+    /// Refused: a quote belongs in the corpus, where it can be checked against
+    /// the conversation it came from.
+    quote: Option<toml::Value>,
 }
 
 /// One enumeration in the data layer.
@@ -51,6 +63,27 @@ struct DataFile {
     headers: Option<Vec<String>>,
     #[serde(default)]
     entry: Vec<BTreeMap<String, toml::Value>>,
+}
+
+/// One use of a decision in the book, as the corpus records it.
+#[derive(Deserialize, Clone)]
+struct Quotation {
+    key: String,
+    class: String,
+    confidence: String,
+    excerpt: String,
+}
+
+#[derive(Deserialize)]
+struct CorpusEntry {
+    #[serde(default, rename = "quote")]
+    quotes: Vec<Quotation>,
+}
+
+#[derive(Deserialize)]
+struct CorpusFile {
+    #[serde(default, rename = "entry")]
+    entries: Vec<CorpusEntry>,
 }
 
 fn main() {
@@ -75,49 +108,93 @@ fn main() {
         .cloned()
         .expect("nihil-mdbook: preprocessor input has no book");
 
-    let data_dir = root.join("data");
-    walk(&mut book, &data_dir);
+    let sources = Sources {
+        data: root.join("data"),
+        corpus: corpus(&root.join("corpus")),
+    };
+    walk(&mut book, &sources);
 
     serde_json::to_writer(std::io::stdout().lock(), &book)
         .expect("nihil-mdbook: failed to emit book");
 }
 
+struct Sources {
+    data: PathBuf,
+    corpus: BTreeMap<String, Quotation>,
+}
+
+/// Every quotation the corpus defines, by key.
+fn corpus(dir: &Path) -> BTreeMap<String, Quotation> {
+    let mut quotes = BTreeMap::new();
+    let Ok(listing) = std::fs::read_dir(dir) else {
+        // A book with nothing quoted yet is not an error.
+        return quotes;
+    };
+    for item in listing.flatten() {
+        let path = item.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("toml") {
+            continue;
+        }
+        let raw = std::fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("nihil-mdbook: cannot read {}: {e}", path.display()));
+        let file: CorpusFile = toml::from_str(&raw)
+            .unwrap_or_else(|e| panic!("nihil-mdbook: cannot parse {}: {e}", path.display()));
+        for entry in file.entries {
+            for quote in entry.quotes {
+                quotes.insert(quote.key.clone(), quote);
+            }
+        }
+    }
+    quotes
+}
+
 /// Recursively rewrite every chapter's content.
-fn walk(node: &mut Value, data_dir: &Path) {
+fn walk(node: &mut Value, sources: &Sources) {
     match node {
         Value::Object(map) => {
             if let Some(Value::String(content)) = map.get_mut("content") {
-                *content = expand(content, data_dir);
+                *content = expand(content, sources);
             }
             for (_, v) in map.iter_mut() {
-                walk(v, data_dir);
+                walk(v, sources);
             }
         }
         Value::Array(items) => {
             for item in items.iter_mut() {
-                walk(item, data_dir);
+                walk(item, sources);
             }
         }
         _ => {}
     }
 }
 
-/// Replace every `{{#data <name>}}` directive in one chapter.
-fn expand(content: &str, data_dir: &Path) -> String {
-    const OPEN: &str = "{{#data ";
+/// Replace every directive in one chapter.
+fn expand(content: &str, sources: &Sources) -> String {
+    const DATA: &str = "{{#data ";
+    const QUOTE: &str = "{{#quote ";
     const CLOSE: &str = "}}";
 
     let mut out = String::with_capacity(content.len());
     let mut rest = content;
 
-    while let Some(start) = rest.find(OPEN) {
-        let after = &rest[start + OPEN.len()..];
+    loop {
+        let next = [DATA, QUOTE]
+            .iter()
+            .filter_map(|open| rest.find(open).map(|at| (at, *open)))
+            .min_by_key(|(at, _)| *at);
+        let Some((start, open)) = next else { break };
+
+        let after = &rest[start + open.len()..];
         let Some(end) = after.find(CLOSE) else {
             break;
         };
+        let name = after[..end].trim();
 
         out.push_str(&rest[..start]);
-        out.push_str(&render(after[..end].trim(), data_dir));
+        out.push_str(&match open {
+            DATA => render(name, sources),
+            _ => quotation(name, sources),
+        });
         rest = &after[end + CLOSE.len()..];
     }
 
@@ -126,8 +203,8 @@ fn expand(content: &str, data_dir: &Path) -> String {
 }
 
 /// Render one data file as a markdown table.
-fn render(name: &str, data_dir: &Path) -> String {
-    let path = data_dir.join(format!("{name}.toml"));
+fn render(name: &str, sources: &Sources) -> String {
+    let path = sources.data.join(format!("{name}.toml"));
     let raw = std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("nihil-mdbook: cannot read {}: {e}", path.display()));
     let data: DataFile = toml::from_str(&raw)
@@ -150,9 +227,7 @@ fn render(name: &str, data_dir: &Path) -> String {
         out.push_str(&format!("{description}\n\n"));
     }
 
-    // Provenance, in the shape the theme recognises: a blockquote whose final
-    // paragraph is an attribution line beginning with an em dash.
-    out.push_str(&provenance(&data.provenance));
+    out.push_str(&provenance(&data.provenance, sources, &path));
 
     out.push_str(&format!("| {} |\n", headers.join(" | ")));
     out.push_str(&format!(
@@ -184,27 +259,58 @@ fn render(name: &str, data_dir: &Path) -> String {
     out
 }
 
-/// Render a provenance block.
-///
-/// The theme recognises a blockquote whose final paragraph starts with an em
-/// dash as provenance, underlines everything above it, and mirrors the whole
-/// block into the per-page appendix when the reader switches modes.
-fn provenance(p: &Provenance) -> String {
-    let mut out = String::new();
+/// Render a data file's provenance: a cited quotation, or a Derived marker.
+fn provenance(p: &Provenance, sources: &Sources, path: &Path) -> String {
+    if p.quote.is_some() {
+        panic!(
+            "nihil-mdbook: {}: [provenance] carries a quote of its own; \
+             quotes live in docs/corpus and are cited by key",
+            path.display()
+        );
+    }
+    match (&p.key, &p.class, &p.confidence) {
+        (Some(key), None, None) => quotation(key, sources),
+        (None, Some(class), Some(confidence)) => attribution(class, confidence, None),
+        _ => panic!(
+            "nihil-mdbook: {}: [provenance] must name a corpus key, or give a \
+             class and confidence for provenance that quotes nothing",
+            path.display()
+        ),
+    }
+}
 
-    if let Some(quote) = &p.quote {
-        // A quote is verbatim: it cannot be rewritten to suit the renderer, and
-        // real quotes contain things like `<subject>` that markdown would take
-        // for an HTML tag and swallow. Escaping is mechanical and changes no
-        // words.
-        for line in escape_html(quote).lines() {
+/// Render one quotation from the corpus.
+///
+/// The shape is what the theme recognises as provenance: a blockquote whose
+/// final paragraph is an attribution line beginning with an em dash. The theme
+/// underlines everything above it and mirrors the whole block into the per-page
+/// appendix when the reader switches modes.
+fn quotation(key: &str, sources: &Sources) -> String {
+    let quote = sources.corpus.get(key).unwrap_or_else(|| {
+        panic!("nihil-mdbook: {key} is cited here but no entry in docs/corpus defines it")
+    });
+
+    let mut out = String::new();
+    // A quote is verbatim: it cannot be rewritten to suit the renderer, and
+    // real quotes contain things like `<subject>` that markdown would take for
+    // an HTML tag and swallow. Escaping is mechanical and changes no words.
+    for line in escape_html(&quote.excerpt).lines() {
+        if line.is_empty() {
+            out.push_str(">\n");
+        } else {
             out.push_str(&format!("> {line}\n"));
         }
-        out.push_str(">\n");
     }
-
-    out.push_str(&format!("> — {} · {}\n\n", p.class, p.confidence));
+    out.push_str(">\n");
+    out.push_str(&attribution(&quote.class, &quote.confidence, Some(key)));
     out
+}
+
+fn attribution(class: &str, confidence: &str, key: Option<&str>) -> String {
+    match key {
+        Some(key) => format!("> — {class} · {confidence} · {key}\n\n"),
+        None => format!("> — {class} · {confidence}\n\n"),
+    }
 }
 
 /// Render verbatim text so markdown reproduces it exactly.

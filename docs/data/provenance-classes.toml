@@ -12,14 +12,7 @@ columns = ["class", "meaning", "quoted"]
 headers = ["Class", "Meaning", "What is quoted"]
 
 [provenance]
-class = "Selected"
-confidence = "confirmed"
-quote = """
-Three markers, plus a confidence note
-
-The three classes, and Derived requirements additionally note whether they
-were explicitly confirmed or accepted by silence. Maximum precision about
-what you actually agreed to."""
+key = "Q-ab78a9"
 
 [[entry]]
 class = "Stated"

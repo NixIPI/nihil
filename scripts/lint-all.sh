@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Jaxxen
 
-# Everything CI runs, in one command.
+# Every lint, in one command. The rest of CI — formatting, the flake checks
+# and the book build — is driven from .gitlab-ci.yml by ./ci.sh.
 
 set -uo pipefail
 
@@ -21,6 +22,7 @@ run() {
 run lint-spdx.sh
 run lint-requirement-ids.sh
 run lint-quotes.sh
+run lint-corpus.sh
 run lint-commit-scopes.sh
 
 printf '\n'

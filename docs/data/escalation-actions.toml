@@ -13,14 +13,7 @@ columns = ["action", "effect"]
 headers = ["Action", "Effect"]
 
 [provenance]
-class = "Selected"
-confidence = "confirmed"
-quote = """
-Declared escalation ladder
-
-policy.lock.onFailure as an ordered list of { attempts, action } with
-actions from a defined set — delay, freezeAll, killSubjects, logout,
-poweroff."""
+key = "Q-44954f"
 
 [[entry]]
 action = "delay"

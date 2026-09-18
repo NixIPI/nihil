@@ -20,6 +20,10 @@
 #
 # Only Stated quotes are checked. A Selected quote is the assistant's own option
 # text, so its typography is authentic as written.
+#
+# Quotes cited from docs/corpus are checked by nihil-corpus, which holds them.
+# What is left here is the AI notice and any quote written into a chapter by
+# hand.
 
 set -uo pipefail
 
@@ -52,28 +56,7 @@ done < <(grep -rlP 'Documentation assisted by AI[\p{Zs}\t]' \
     --include='*.md' --include='*.js' --include='*.css' --include='*.rs' \
     --exclude-dir=book --exclude-dir=target --exclude-dir=.git . 2>/dev/null || true)
 
-# --- Stated quotes in the data layer -------------------------------------------
-for file in docs/data/*.toml; do
-    [ -f "$file" ] || continue
-    while IFS= read -r line; do
-        report "$file" "$line"
-    done < <(
-        awk '
-            /^\[provenance\]/             { inprov = 1; stated = 0; next }
-            inprov && /^class = "Stated"/ { stated = 1; next }
-            inprov && /^quote = """/      { inquote = 1; next }
-            inquote {
-                line = $0
-                if (line ~ /"""$/) { inquote = 0; inprov = 0; sub(/"""$/, "", line) }
-                if (stated) print line
-                next
-            }
-            /^\[\[entry\]\]/ { inprov = 0 }
-        ' "$file" | grep -P "$SPACED_DASH" || true
-    )
-done
-
-# --- Stated quotes in chapters -------------------------------------------------
+# --- Stated quotes written into a chapter by hand ------------------------------
 #
 # A provenance block is a run of blockquote lines whose last line is an
 # attribution. The class is read from that line, and the attribution itself is

@@ -29,6 +29,21 @@
           };
         };
 
+        # Extracts the decisions the book quotes out of a conversation archive,
+        # and checks every quote against them. The check needs no archive, which
+        # is what lets CI run it.
+        nihil-corpus = pkgs.rustPlatform.buildRustPackage {
+          pname = "nihil-corpus";
+          version = "0.1.0";
+          src = ./.;
+          cargoLock.lockFile = ./Cargo.lock;
+          buildAndTestSubdir = "docs/corpus-tools";
+          meta = {
+            description = "Extracts and checks Nihil's decision corpus";
+            license = pkgs.lib.licenses.agpl3Plus;
+          };
+        };
+
         book = pkgs.stdenv.mkDerivation {
           pname = "nihil-book";
           version = "0.1.0";
@@ -85,7 +100,11 @@
 
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
-          packages = with pkgs; [
+          packages = [
+            # The corpus check is a lint like any other, so it has to be on PATH
+            # in the shell CI runs its lints in.
+            self.packages.${pkgs.stdenv.hostPlatform.system}.nihil-corpus
+          ] ++ (with pkgs; [
             mdbook
             cargo
             rustc
@@ -94,14 +113,15 @@
             taplo
             nixpkgs-fmt
             ripgrep
-          ];
+          ]);
           # Interactive only: `nix develop --command` is how CI invokes the
           # shell, and a banner on every job muddies the log.
           shellHook = ''
             if [ -t 1 ]; then
               echo "nihil — specification-first. The book is the source; the code implements it."
               echo "  mdbook serve docs       build and watch the specification"
-              echo "  ./scripts/lint-all.sh   run every check CI runs"
+              echo "  ./ci.sh                 run every job the pipeline defines"
+              echo "  ./scripts/lint-all.sh   run the lints on their own"
             fi
           '';
         };
@@ -123,6 +143,20 @@
         in
         {
           book = self.packages.${pkgs.stdenv.hostPlatform.system}.book;
+
+          # The corpus check reads the repository and nothing else, which is
+          # what lets it run here at all: the conversation archives it was
+          # extracted from are never committed.
+          corpus = pkgs.runCommand "nihil-check-corpus"
+            {
+              nativeBuildInputs = [
+                self.packages.${pkgs.stdenv.hostPlatform.system}.nihil-corpus
+              ];
+            } ''
+            nihil-corpus check --root ${pkgs.lib.cleanSource ./.}
+            touch "$out"
+          '';
+
           spdx = lint "lint-spdx";
           requirement-ids = lint "lint-requirement-ids";
           quotes = lint "lint-quotes";

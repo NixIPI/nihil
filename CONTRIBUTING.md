@@ -60,6 +60,27 @@ Requirement identifiers are `N-<area>-<6 hex>`. The hex is the identity:
 allocated randomly, unique across the whole book, never reused. The area label
 is mutable and decorative, so tooling matches on the hex alone.
 
+## The decision corpus
+
+Quotes are not written into chapters. Each one is an excerpt of a decision
+recorded in [`docs/corpus/`](docs/corpus/), one TOML file per conversation, and
+the book cites it by key — `{{#quote Q-4e1a9b}}` in a chapter, or
+`key = "Q-4e1a9b"` in a data file's `[provenance]`. Derived provenance quotes
+nothing and carries its class and confidence directly.
+
+The corpus holds exactly what the book cites, and `nihil-corpus check` proves it
+both ways: no key without an entry, no entry without a citation. It also checks
+each excerpt against the entry it came from — through the silent fixes the entry
+records, with every cut marked `[...]`, including at the start or the end.
+
+The conversations themselves are never committed. They hold tool output, file
+contents and a great deal that nobody decided, so what ships is the corpus
+extracted from them. `nihil-corpus verify` re-reads an archive and compares, for
+whoever holds one; the check in CI needs no archive at all.
+
+A quote from a decision that has no corpus entry must name its source in its
+attribution, or the build fails.
+
 ## The data layer
 
 `docs/data/*.toml` is the single source of truth for every enumeration —
@@ -75,11 +96,17 @@ book renders them and the NixOS module reads the same files.
 nix run .#docs         # serve with live reload on localhost:3000
 nix build .#book       # the same build CI runs
 nix develop            # mdbook, cargo, formatters, lints
-./scripts/lint-all.sh  # everything CI checks
+./ci.sh                # every job the pipeline defines, deploying aside
+./scripts/lint-all.sh  # the lints on their own
 ```
 
 mdBook warnings fail the build. An unclosed tag that swallows a table cell is
 silent corruption in a document the code is built from.
+
+**A book that builds is not a book whose quotes were checked.** The preprocessor
+renders what the corpus says and stops only at a key nothing defines; whether an
+excerpt still matches the decision behind it is `nihil-corpus check`, which
+`./ci.sh` and CI both run.
 
 ## Commits
 
