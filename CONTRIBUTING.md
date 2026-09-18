@@ -39,6 +39,20 @@ Derived requirement as Stated.** That misattribution is the most serious error
 possible in this repository — the whole format exists to make the difference
 legible, and falsifying it destroys the reason for having it.
 
+**A confidence note needs a record.** *Confirmed* means the author was asked and
+agreed, and the corpus entry names that answer; *unopposed* means they were told
+and did not object. Neither is written on an impression, and every enumeration
+in the data layer names a key for the same reason.
+
+**AI content never carries a `Q-` key.** That mark means a person wrote these
+words, so an option's text — the assistant's prose, chosen over its neighbours —
+carries `O-` instead. Material an author *sent* is not automatically material
+they *wrote*: a pasted summary or a brief carried over from elsewhere
+gets no key, whatever message it arrived in. Where the book needs a fact that
+exists only there, the fact is put to the author and their acceptance recorded
+as Derived. And where a decision was restated later, the later statement
+governs.
+
 ### Quoting
 
 Quotes are corrected **for mechanics and for nothing else** — the Hansard rule:
@@ -60,6 +74,15 @@ Requirement identifiers are `N-<area>-<6 hex>`. The hex is the identity:
 allocated randomly, unique across the whole book, never reused. The area label
 is mutable and decorative, so tooling matches on the hex alone.
 
+Four other prefixes share that pool. `O-<6 hex>` is the text of an **option**
+the author chose: their decision, the assistant's words, which is why it is
+never a `Q-`. `C-<6 hex>` is a **commitment** — a
+promise the project makes to somebody outside it, such as a vulnerability
+reporter, rather than something an implementer builds. `D-<6 hex>` is a
+**derived statement**, recorded in the corpus against the answer that accepted
+it. `Q-<6 hex>` is the author's own words. One pool means matching on six digits alone is
+unambiguous anywhere in the repository.
+
 ## The decision corpus
 
 Quotes are not written into chapters. Each one is an excerpt of a decision
@@ -79,7 +102,8 @@ extracted from them. `nihil-corpus verify` re-reads an archive and compares, for
 whoever holds one; the check in CI needs no archive at all.
 
 A quote from a decision that has no corpus entry must name its source in its
-attribution, or the build fails.
+attribution, or the build fails. A statement nobody said — inferred and then
+accepted — is recorded with `nihil-corpus derive` and cited the same way.
 
 ## The data layer
 

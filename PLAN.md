@@ -61,15 +61,29 @@ was re-extracted from the archive and checked against it:
 - The ownership quote has its backticks and italics back, with
   `[services.desktopManager]` recorded as a replacement of `programs`.
 
-**Security disclosure chapter.** `method/security.md` must carry the reporting
-key, its fingerprint, and the decision behind it. `SECURITY.md` at the root
-already carries the key for reporters.
+**Security disclosure, done.** `method/security.md` specifies the process and
+carries six commitments; `SECURITY.md` is the reporter-facing document and is
+included verbatim as the chapter after it, so the key exists in exactly one
+place. The book's source now reaches the repository root for that one file.
+
+**Two identifier schemes were added.** `C-<6 hex>` names a commitment the
+project makes to somebody outside it; `D-<6 hex>` names a statement the
+assistant inferred and the author accepted, recorded in the corpus against the
+answer that accepted it. Both draw from the pool `N-` and `Q-` already share.
+`nihil-corpus derive` records the second kind, and the preprocessor renders it.
+
+**The three indexes are generated**, not written: requirements, commitments, and
+every decision the book cites.
+
+**Every enumeration now names a key.** Four of them asserted `Derived` with a
+bare confidence note and no record of any confirmation; all four have been put
+to the author and carry `D-` keys. A data file that names no key is refused.
 
 ## Specification progress
 
 | Part | Status |
 |---|---|
-| I — Foundations | not started |
+| I — Foundations | threat model and unconfined subjects written; the rest not started |
 | II — Configuration | not started |
 | III — Policy | not started |
 | IV — Isolation | not started |
@@ -80,8 +94,8 @@ already carries the key for reporters.
 | IX — Renderer | not started |
 | X — Lifecycle | not started |
 | XI — Control and diagnostics | not started |
-| XII — Reference | not started |
+| XII — Reference | the three indexes generate; the rest not started |
 | XIII — Guides | not started |
-| XIV — Non-goals and roadmap | not started |
+| XIV — Non-goals and roadmap | accepted costs written; post-v1 holds one entry |
 | XV — Changelog | not started |
-| XVI — Method | not started |
+| XVI — Method | provenance, identifiers and security disclosure written |

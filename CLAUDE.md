@@ -51,7 +51,31 @@ does not already imply, that is a specification gap, not a plan entry.
    carries a provenance marker and, where one exists, a quote cited from the
    decision corpus by key. See *The decision corpus* below.
 
-3. **Never present derived content as stated.** Three classes, always distinct:
+3. **Never give AI content a `Q-` key.** A `Q-` is the user's own words. The
+   text of an option they chose is the assistant's and carries `O-`. Material
+   the user *sent* is not automatically material the user *wrote* — a pasted summary, a brief carried from another
+   session, a document generated elsewhere. None of it may be given a `Q-` key,
+   whatever message it arrived in. Where the book needs a fact that exists only
+   in such material, put the fact to the user as a statement and record their
+   acceptance as a **Derived** entry.
+
+4. **A confidence note needs a record.** *confirmed* means the user answered and
+   agreed, and the answer is named in the corpus entry. The statement recorded
+   is **the text the user actually read**, not a better version written
+   afterwards — a derived entry whose statement was revised after the fact
+   claims agreement to words nobody saw, which the tooling cannot detect and
+   only care prevents. Where nothing was
+   answered, the confidence is *unopposed* at best — and where the user has not
+   met the statement at all, it is not Derived, it is a question you have not
+   asked yet. The `derive` command enforces this by refusing a statement with no
+   accepting record; the rule is here so nobody writes one believing it true.
+
+5. **The latest statement governs.** Where a decision was restated later, write
+   the book from the later statement. Positions get revised and names get
+   settled after the thing they name was first described; an early framing is
+   not evidence against a clearer one an hour on.
+
+6. **Never present derived content as stated.** Three classes, always distinct:
 
    - **Stated** — the user's own words, quoted verbatim. Square brackets are for
      editorial clarification only and must not change meaning.
@@ -65,7 +89,7 @@ does not already imply, that is a specification gap, not a plan entry.
    because an AI wrote the prose; falsifying it destroys the reason for the
    format.
 
-4. **Quotes are corrected for mechanics and for nothing else.** Source material
+7. **Quotes are corrected for mechanics and for nothing else.** Source material
    is written quickly; a permanent record should not make its author look
    careless for that. This is the Hansard rule — correct grammar, never meaning.
 
@@ -105,20 +129,39 @@ does not already imply, that is a specification gap, not a plan entry.
    derived requirement carry the meaning. The gap between the two is then
    visible rather than papered over, which is what the two-layer format is for.
 
-5. **Never hand-write a table that exists in `docs/data/`.** Those TOML files are
+8. **Never hand-write a table that exists in `docs/data/`.** Those TOML files are
    the single source of truth for every enumeration. The book renders them and
    the NixOS module reads the same files. Insert `{{#data <name>}}` instead.
 
-6. **Requirement IDs are `N-<area>-<6 hex>`.** The hex is the identity: allocate
+9. **Requirement IDs are `N-<area>-<6 hex>`.** The hex is the identity: allocate
    it randomly and check it for uniqueness across the whole book. The area label
    is mutable and decorative — tooling matches on the hex alone. A retired hex is
    never reused.
 
-7. **Every page carries the footer notice**, applied by the theme:
+   **A commitment is `C-<6 hex>`**, with no area label: a promise the project
+   makes to somebody outside it rather than something an implementer builds. The
+   prefix carries the classification.
+
+   **An option the user chose is `O-<6 hex>`.** Its words are the assistant's,
+   so it never carries a `Q-`. Where a typed answer picks an option and explains
+   the choice, extract both: the option as `O-`, the reasoning as `Q-`.
+
+   **A derived statement is `D-<6 hex>`**, recorded in the corpus rather than
+   defined in a chapter, and cited the way a quotation is.
+
+   **All five prefixes — `N-`, `C-`, and the corpus's `Q-`, `O-` and `D-` —
+   draw from one pool**, so matching on six digits alone stays unambiguous
+   everywhere.
+
+   Method chapters carry no identifiers: they describe how the book is written,
+   not what Nihil does. Commitments are the exception and live in the disclosure
+   chapter.
+
+10. **Every page carries the footer notice**, applied by the theme:
    `Documentation assisted by AI—fact-check from the quotes and the code.
    · © Jaxxen & Nihil Contributors · AGPLv3`. Do not remove or override it.
 
-8. **Superseded requirements leave their chapter.** They move to the Changelog
+11. **Superseded requirements leave their chapter.** They move to the Changelog
    chapter carrying their ID, their original text, what replaced them, and the
    provenance of the decision that changed them.
 
@@ -185,6 +228,18 @@ them:
 
 A quote from a decision with no corpus entry must name its source in its
 attribution line, or the build fails.
+
+**A derived statement is recorded with `nihil-corpus derive`**, against the
+answer that accepted it:
+
+```
+nihil-corpus derive --corpus docs/corpus/<file>.toml --archive <conversation.jsonl> \
+    --time <timestamp> --question "<the question answered>" \
+    --chose "<the option that accepted it>" --statement <file>
+```
+
+It records the statement as the user read it, so `verify` can prove the
+acceptance happened rather than taking the assistant's word for it.
 
 `nihil-corpus verify --corpus <file> --archive <file>` rebuilds every entry from
 its archive and compares. Run it whenever an archive is at hand; CI cannot.
