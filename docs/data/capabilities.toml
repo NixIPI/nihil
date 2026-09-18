@@ -13,8 +13,7 @@ columns = ["capability", "grants"]
 headers = ["Capability", "What it grants"]
 
 [provenance]
-class = "Derived"
-confidence = "confirmed"
+key = "D-5b3966"
 
 [[entry]]
 capability = "screencapture"

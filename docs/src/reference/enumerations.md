@@ -4,7 +4,7 @@
 
 # Enumerations
 
-{{#quote Q-f785ab}}
+{{#quote O-f785ab}}
 
 Every table on this page is rendered from `docs/data/`. Those TOML files are the
 single source of truth: the book renders them here and the NixOS module reads
@@ -30,6 +30,12 @@ name.
 ### Commit scopes
 
 {{#data scopes}}
+
+## Foundations
+
+### Unconfined axes
+
+{{#data unconfined-axes}}
 
 ## Configuration
 
@@ -90,3 +96,9 @@ name.
 ### Control verbs
 
 {{#data ctl-verbs}}
+
+## System
+
+### Prerequisites and assertions
+
+{{#data prerequisites}}

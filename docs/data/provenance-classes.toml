@@ -12,7 +12,7 @@ columns = ["class", "meaning", "quoted"]
 headers = ["Class", "Meaning", "What is quoted"]
 
 [provenance]
-key = "Q-ab78a9"
+key = "O-ab78a9"
 
 [[entry]]
 class = "Stated"

@@ -5,6 +5,191 @@
 # Written by `nihil-corpus`; every entry is reproduced from the archive.
 
 [[entry]]
+time = 2026-07-21T08:48:32.411Z
+question = "Confirm the nesting model, given that nesting widens the kernel attack surface even though it can't widen policy?"
+chosen = []
+text = '`policy.default.nestedNamespaces` should be allow by default but can be set to deny, with per-subject `policy.<subject>.nestedNamespaces` settings available (say the only adversaries im concerned about are in the terminal, i can set `policy.terminal.nestedNamespaces=deny`).'
+fix = []
+
+[[entry.option]]
+label = 'Permitted, with per-subject off switch'
+description = 'Default permitted so Chromium, Electron and Steam keep their own sandboxes; policy.<subject>.allowNestedNamespaces = false available for subjects that have no business creating namespaces. Floor is bound nosuid,nodev with MS_PRIVATE propagation, which is what makes the narrowing claim actually hold.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Permitted unconditionally'
+description = 'No knob in v1. Nesting is always allowed, narrowing is guaranteed by mount flags and propagation settings, and the kernel-surface caveat is documented rather than configurable. Smallest policy schema.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Default off, declared on'
+description = "Inverted default: CLONE_NEWUSER denied by seccomp unless declared. Every browser and Steam needs the flag set, so it's set constantly — but the config then contains an explicit, greppable list of exactly which subjects run a rival sandbox engine inside them."
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-0b6206'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = '`policy.default.nestedNamespaces` should be allow by default but can be set to deny, with per-subject `policy.<subject>.nestedNamespaces` settings available [...]'
+
+[[entry]]
+time = 2026-07-21T08:48:32.411Z
+question = 'Knowing the costs — system monitors, GameMode, polkit, and anti-cheat as an unknown — confirm the PID model?'
+chosen = ['Always CLONE_NEWPID, no opt-out']
+text = "Option 1. If I want to see btop, I `ssh ::1` then `btop`. I've personally never seen polkit used on NixOS and I can never tell if GameMode does anything anyway. (let me know if my selection for question 3 affects this.)"
+fix = []
+
+[[entry.option]]
+label = 'Always CLONE_NEWPID, no opt-out'
+description = "Confirm option 1 as stated. System monitors are simply broken under Nihil and that's accepted; polkit prompts and GameMode registration are known-degraded. Absolute guarantee, no per-subject reasoning needed, and the failures are uniform rather than surprising."
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Always on, plus declared host clients'
+description = 'CLONE_NEWPID for every subject with no per-subject opt-out — but a separate, tiny, explicitly-declared class of host-namespace clients (system monitor, bar, launcher) that never get a namespace at all. The guarantee stays global for subjects; the escape is a different kind of thing, not a per-app flag.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Always on, with sharePid opt-out'
+description = "CLONE_NEWPID default with policy.<subject>.sharePid = true available. Same shape as the undeclared.allow toggle — the escape hatch is declared and shows up in config diffs. Cost: 'Nihil subjects cannot see each other' becomes a per-subject claim rather than an invariant."
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-0eee8f'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = "[...] If I want to see btop, I `ssh ::1` then `btop`. I've personally never seen polkit used on NixOS and I can never tell if GameMode does anything anyway. [...]"
+
+[[entry]]
+time = 2026-07-21T21:52:32.901Z
+question = "X11 has no isolation and collapses per-subject identity into one Wayland client. What's the XWayland story?"
+chosen = ['XWayland per subject']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'XWayland per subject'
+description = "Each subject declaring x11 gets its own rootless XWayland inside its own namespace with its own $DISPLAY. It's one more Wayland client whose security context is that subject's, so identity and isolation hold exactly. Directly enabled by sole-launcher. Costs a process and tens of MB per X11 subject, and N XWayland instances to supervise."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'One shared XWayland, opt-in'
+description = 'A single instance; only subjects declaring x11 = true receive $DISPLAY. They are mutually visible to each other but invisible to Wayland-native subjects. Consistent with the reasoning that made Steam one blast radius — X11 becomes one blast radius you opt into knowingly. Cheap, and every X11 app can keylog every other.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'No XWayland in v1'
+description = 'Wayland-native only. No X11 identity problem to solve because there is no X11. Coherent and clean — and it means no Steam client, no Proton games, and a large tail of legacy apps simply cannot run under Nihil v1.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Per-subject, shared as declared fallback'
+description = "Per-subject XWayland is the default and the design; policy may declare a named shared instance for a group of subjects that genuinely need to see each other's X windows. Both models exist from v1, with the safe one as default."
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-01a5bf'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+XWayland per subject
+
+Each subject declaring x11 gets its own rootless XWayland inside its own namespace with its own $DISPLAY. [...] Costs a process and tens of MB per X11 subject, and N XWayland instances to supervise.'''
+
+[[entry]]
+time = 2026-07-21T22:22:12.288Z
+question = 'Given a per-subject bus eliminates R1–R4 structurally — does that change the v1 D-Bus answer?'
+chosen = ['Per-subject bus, opt-in per subject']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Per-subject dbus-daemon, in the floor'
+description = "Every subject gets its own dbus-daemon inside its namespace, activation directory empty, socket in its pinned runtime dir. It grants no cross-subject reach, so it belongs in the floor rather than being a grant. Nihil writes no D-Bus code. GTK apps run properly, settings persist within a subject, and ghostty's single-instance path works again."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Per-subject bus, opt-in per subject'
+description = "Same mechanism, but policy.default.dbus.enable with per-subject override rather than an unconditional floor. A game or a video player never needs a bus and shouldn't carry the process or the attack surface. Costs one more thing to declare for the many apps that do want it."
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Keep no D-Bus at all in v1'
+description = 'Stand by the earlier answer. Even a per-subject daemon is a process, a socket and an IPC surface per subject that has to be supervised, and v1 stays smaller without it. Accepts no notifications, no GTK single-instance, no settings persistence, plaintext browser secrets.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Per-subject bus + Nihil serves Notifications'
+description = "Per-subject daemon in the floor, and Nihil additionally connects to each subject's bus as a client and claims org.freedesktop.Notifications there. Notifications come back with zero cross-subject reach, since Nihil is the one drawing them anyway. One well-specified interface implemented with zbus, and a notification UI to design in v1."
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-e9c5fb'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Per-subject bus, opt-in per subject
+
+Same mechanism, but policy.default.dbus.enable with per-subject override rather than an unconditional floor. A game or a video player never needs a bus and shouldn't carry the process or the attack surface. [...]'''
+
+[[entry]]
+time = 2026-07-21T23:53:33.54Z
+question = 'Given uinput is the stronger and less controllable channel — revised input model?'
+chosen = []
+text = '''
+The way it's looking to me: having uinput enabled at all is a security risk and is the administrator's responsibility to have it off, not Nihil's. Accessibility software on Linux (let alone NixOS) is near-nonexistent and many of the "options" are actually just web-based. Even LinVAM I packaged myself for Nix, and is a flaky program either way.
+
+Nihil-native accessibility features (like voice-activated input akin to LinVAM) will be post-v1, and `zwlr_virtual_keyboard_v1` should stay unimplemented for v1.'''
+fix = []
+
+[[entry.option]]
+label = 'Injection protocols as capabilities'
+description = 'virtual-keyboard and virtual-pointer become named capabilities. Automation goes through the attributable, scoped, revocable channel that Nihil can refuse at the lock screen, and /dev/uinput stays available but documented as the strictly worse path. Global shortcuts still unavailable; IME still absent.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Neither protocol, uinput is the path'
+description = 'Hold the original line: no injection protocols at all, and anything needing automation declares /dev/uinput. Focus remains an absolute guarantee at the Wayland layer, and the actual injection surface moves below it where Nihil has no visibility — accepted knowingly as a device-level grant.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Injection capabilities + declared IME slot'
+description = 'virtual-keyboard and virtual-pointer as capabilities, plus policy.inputMethod reserving a single subject for a future input-method-v2 without shipping it in v1. Composed input has a defined home in the schema before it has an implementation, so no config migration later.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Injection and global shortcuts both'
+description = 'virtual-keyboard, virtual-pointer and ext-global-shortcuts all as named capabilities. Push-to-talk and media keys work properly. A subject with global shortcuts learns when you press its keys while another subject is focused — a real focus leak, deliberately declared.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-f194ef'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = '''
+[...] Accessibility software on Linux (let alone NixOS) is near-nonexistent and many of the "options" are actually just web-based. [...]
+
+Nihil-native accessibility features (like voice-activated input akin to LinVAM) will be post-v1, and `zwlr_virtual_keyboard_v1` should stay unimplemented for v1.'''
+
+[[entry]]
 time = 2026-07-22T00:04:26.998Z
 question = "Devices still need a declaration model — webcams, gamepads and hidraw aren't admin-gated the way uinput is. Steam needs /dev/hidraw* for controllers."
 chosen = ['Classes plus raw escape hatch']
@@ -36,13 +221,47 @@ preview = ""
 recommended = false
 
 [[entry.quote]]
-key = 'Q-05fa04'
+key = 'O-05fa04'
 class = 'Selected'
 confidence = 'confirmed'
 excerpt = '''
 Classes plus raw escape hatch
 
 Named classes as the normal surface, raw paths available for anything unclassified. Same shape as the protocol capabilities decision, so device and protocol grants read alike — and every sharp edge accumulates in the escape hatch, including the ones there are no classes for.'''
+
+[[entry]]
+time = 2026-07-22T00:33:34.151Z
+question = 'You chose sibling-absorb on close. Should that be uniform, given it destroys a spiral immediately?'
+chosen = ['Absorb in both, plus rebalance action']
+text = "#3, absorb in both + rebalance action; + a bind for *window swap* (which behaves differently from regular super+left-mouse-drag (which, as far as the tile layout is concerned, is seen as a window closing and a window opening where the mouse is)—super+alt+left-mouse-drag should move windows in a \"swap\" manner; if you are in fibonacci and you super+alt+left-click-drag the left window to the top-right, what *was* the top-right window is swapped into the exact position that the left window was, and vice-versa—the layout stays completely intact). super+right-click-drag still works for manual resizing, and that's where the rebalance keybind comes into play if you want to undo your manual adjustments."
+fix = []
+
+[[entry.option]]
+label = 'Per mode — fibonacci reflows'
+description = "Golden fibonacci reflows on close so the spiral stays mathematically true — it's a defined object, and a broken spiral is just a BSP tree with pretensions. Mouse-based dwindle absorbs into the sibling so nothing you positioned by hand moves. Each mode's close behavior matches what that mode is for."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Sibling-absorb in both'
+description = "Uniform behavior: closing never moves a window you weren't looking at, in either mode. Predictable everywhere, one code path — and golden fibonacci degrades into an arbitrary golden-ratio tree after the first close, so the spiral is a property of a fresh workspace only."
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Absorb in both, plus rebalance action'
+description = 'Sibling-absorb everywhere so nothing moves unexpectedly, plus an explicit rebalance keybind that snaps the current workspace back to a true spiral or a clean dwindle. Stability by default, correctness on demand, and the layout is only ever right when you ask it to be.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-91e221'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Absorb in both, plus rebalance action
+
+Sibling-absorb everywhere so nothing moves unexpectedly, plus an explicit rebalance keybind that snaps the current workspace back to a true spiral or a clean dwindle. Stability by default, correctness on demand, and the layout is only ever right when you ask it to be.'''
 
 [[entry]]
 time = 2026-07-22T01:59:25.527Z
@@ -76,7 +295,7 @@ preview = ""
 recommended = false
 
 [[entry.quote]]
-key = 'Q-0fa21e'
+key = 'O-0fa21e'
 class = 'Selected'
 confidence = 'confirmed'
 excerpt = '''
@@ -116,13 +335,50 @@ preview = ""
 recommended = false
 
 [[entry.quote]]
-key = 'Q-44954f'
+key = 'O-44954f'
 class = 'Selected'
 confidence = 'confirmed'
 excerpt = '''
 Declared escalation ladder
 
 policy.lock.onFailure as an ordered list of { attempts, action } with actions from a defined set — delay, freezeAll, killSubjects, logout, poweroff. Your rule is one rung; the ladder generalizes it and keeps the whole response auditable in one place. Root-owned, so a user at the keyboard can't soften it.'''
+
+[[entry]]
+time = 2026-07-22T07:58:10.659Z
+question = 'Which portal interfaces ship in v1?'
+chosen = []
+text = 'All standard and viable portals. (Clarify to me if needed.)'
+fix = []
+
+[[entry.option]]
+label = 'Category A only'
+description = 'Settings, Notification, Inhibit, OpenURI, Account - everything that grants nothing. Notifications and clickable links come back, apps see a standard portal, fully-static policy is untouched. Category B stays the post-v1 ephemeral-grants feature.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Notification and OpenURI only'
+description = 'The two that recover the most and expose the least. Nihil owns the portal name with a deliberately tiny surface, so there is very little to get wrong. Settings and Inhibit wait.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Category A, plus FileChooser'
+description = 'Category A plus FileChooser as the one deliberate exception, because an app that cannot open a file outside its namespace feels broken in a way missing notifications does not. Accepts one ephemeral runtime grant in v1.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'No portals in v1'
+description = 'Nihil owns no portal name; apps find nothing and fall back. Nothing to implement, and the per-subject bus stays purely intra-subject IPC - while GTK file choosers render an empty filesystem.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-e269ad'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = 'All standard and viable portals. [...]'
 
 [[entry]]
 time = 2026-07-22T08:45:02.187Z
@@ -150,7 +406,7 @@ preview = ""
 recommended = false
 
 [[entry.quote]]
-key = 'Q-4803b9'
+key = 'O-4803b9'
 class = 'Selected'
 confidence = 'confirmed'
 excerpt = '''
@@ -190,13 +446,87 @@ preview = ""
 recommended = false
 
 [[entry.quote]]
-key = 'Q-d73883'
+key = 'O-d73883'
 class = 'Selected'
 confidence = 'confirmed'
 excerpt = '''
 Named sets, pulled by grants
 
 Nihil defines named system provision sets - graphics, shell, fonts, locale, certs, dns, ipc. Grants pull them automatically: the GPU grant pulls graphics, net pulls dns and certs. Baseline pulls shell, fonts and locale. Named, auditable, and a zero config can enumerate them by name from the baseline attribute.'''
+
+[[entry]]
+time = 2026-07-25T20:55:54.119Z
+question = 'Confirm the UID mapping, knowing rootless containers and sandboxed nix builds inside a subject will not work?'
+chosen = ['Single UID, range where declared']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Identity map, single UID'
+description = 'Consistent ownership, no setuid helper in the trust chain, no subuid delegation. Chromium, Electron and pressure-vessel all work since they only need one UID. Rootless Podman, Docker and sandboxed nix builds inside a subject do not, and store files read as nobody-owned.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Identity map, plus subuid range'
+description = "The user's UID plus a delegated range, so rootless containers and nix builds work inside a subject. Maximum compatibility with container tooling - and it requires subuid delegation and newuidmap, which is a setuid binary added to the trust chain of a project built to remove them."
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Single UID, range where declared'
+description = 'Identity map by default; policy.<subject>.subuidRange grants a delegated range to the specific subjects that need it - a dev-tooling subject, say. The setuid path exists only where explicitly asked for, and it is one more grant type and one more assertion to write.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-189d57'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Single UID, range where declared
+
+Identity map by default; policy.<subject>.subuidRange grants a delegated range to the specific subjects that need it - a dev-tooling subject, say. The setuid path exists only where explicitly asked for, and it is one more grant type and one more assertion to write.'''
+
+[[entry]]
+time = 2026-07-25T20:55:54.119Z
+question = 'Given no preventive mechanism exists and the cap only covers one writable location - how is disk consumption handled?'
+chosen = ['Fold into the limits framework']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Fold into the limits framework'
+description = 'limits.storageBytes covers the private home and every rw-granted path together, measured by the keeper, with the same declared breach response as every other limit - refuse, freeze or terminate. Filesystem-independent, consistent with §8.5, generalizes past the home. Reactive: it detects after the write, it does not prevent it.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Limits framework, plus quotas where available'
+description = 'As above, and additionally apply a project quota to the private home when the filesystem supports one, so that location is genuinely preventive. Best enforcement each system can offer - and the guarantee now varies by filesystem, which has to be documented and reasoned about.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Loop image per subject'
+description = 'A fixed-size image per subject, mounted by the keeper. The only portable preventive cap and absolutely enforced - and space is allocated up front, every subject costs a loop device, and rw grants outside the home remain uncapped anyway.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Drop it entirely'
+description = 'No storage limits in v1; disk exhaustion is a system concern handled by user-level filesystem quotas and monitoring. Nothing to build, no partial guarantee to explain - and a runaway subject fills your disk with nothing in Nihil noticing.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-f75e8a'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Fold into the limits framework
+
+limits.storageBytes covers the private home and every rw-granted path together, measured by the keeper, with the same declared breach response as every other limit - refuse, freeze or terminate. [...] Reactive: it detects after the write, it does not prevent it.'''
 
 [[entry]]
 time = 2026-07-26T00:47:25.67Z
@@ -224,7 +554,7 @@ preview = ""
 recommended = false
 
 [[entry.quote]]
-key = 'Q-0dd101'
+key = 'O-0dd101'
 class = 'Selected'
 confidence = 'confirmed'
 excerpt = '''
@@ -286,6 +616,327 @@ confidence = 'confirmed'
 excerpt = "[...] `[services.desktopManager].nihil.*` *only defines what each config module is authorized to be configured by*. [...] $user gives whatever user is running in a given nihil session full control of the submodule's configuration. [...] If Nihil has this kind of configuration system, it makes the NixIPI provider a simple implementation rather than theory; and enables Nihil to be used on non-NixOS distros. [...]"
 
 [[entry]]
+time = 2026-08-22T05:57:01.501Z
+question = 'How are legal owners constrained per submodule?'
+chosen = ['Two classes, enforced by assertion']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Two classes, enforced by assertion'
+description = "Authority submodules - policy, subjects, lock, greeter - accept only $system, root or $nixipi, and their artifact always lands at a root-owned path. Preference submodules - keybinds, bar, layout, theme, monitors - accept any owner and land in that owner's config dir. A build error names the class when an illegal owner is set."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Any owner, warn on authority'
+description = 'Every submodule accepts every owner; setting a user as owner of an authority submodule emits a loud warning explaining the escalation. Maximum flexibility for people who know what they are doing - and the default failure mode is a silently defeated product on a machine nobody audited.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Two classes, plus an explicit override'
+description = 'Authority submodules refuse user owners unless the config sets an acknowledgement flag naming the consequence. Safe by default with a documented escape for single-user machines that genuinely want it - and the escape exists to be copied from a forum post.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Class per submodule, path always root-owned'
+description = "Any owner is legal anywhere, but every submodule's runtime artifact is installed to a root-owned path by activation, authority or not. One uniform rule and nothing is ever user-writable at runtime - and a user cannot edit their own keybinds without an activation step."
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-3ec35a'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Two classes, enforced by assertion
+
+Authority submodules - policy, subjects, lock, greeter - accept only $system, root or $nixipi, and their artifact always lands at a root-owned path. [...] A build error names the class when an illegal owner is set.'''
+
+[[entry]]
+time = 2026-08-22T21:59:03.829Z
+question = 'Does a host-access subject also escape the display boundary?'
+chosen = ['No — kernel axes only']
+text = ""
+
+[[entry.option]]
+label = 'No — kernel axes only'
+description = "host.* opts out of PID, network and mount isolation. It does not grant screencapture, clipboard-read, foreign-toplevel or input injection — those stay named capabilities requiring their own declaration. The compositor boundary is Nihil's own and is never implicitly waived; a full-access shell still cannot silently read your clipboard."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Yes — fully unconfined'
+description = 'A full-access subject is unconfined in every sense, display included. Honest about what the flag means and there is no partial guarantee to explain — and it hands screen capture and clipboard reading to a subject that only needed to see process IDs.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'No, and assert on the combination'
+description = 'Kernel axes only, and a build-time assertion refuses host.filesystem together with screencapture unless separately acknowledged. The most dangerous pairing has to be written twice — and it is a special case in a schema that otherwise composes freely.'
+preview = ""
+recommended = false
+
+[[entry.fix]]
+from = 'host.* opts out'
+to = '[unconfined].* opts out'
+
+[[entry.quote]]
+key = 'O-29c18d'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+No — kernel axes only
+
+[unconfined].* opts out of PID, network and mount isolation. It does not grant screencapture, clipboard-read, foreign-toplevel or input injection — those stay named capabilities requiring their own declaration. The compositor boundary is Nihil's own and is never implicitly waived; a full-access shell still cannot silently read your clipboard.'''
+
+[[entry]]
+time = 2026-08-22T21:59:03.829Z
+question = 'What shape is the full-access escape hatch?'
+chosen = ['Decomposed, no umbrella flag']
+text = ""
+
+[[entry.option]]
+label = 'Decomposed, no umbrella flag'
+description = 'policy.<subject>.host = { pid; net; filesystem; } — each declared separately, each warned about separately. A shell subject that needs btm takes host.pid and nothing else; nothing forces you to take three when you need one. The line you write says exactly which invariant you are breaking.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Single fullAccess flag'
+description = 'One boolean that opts a subject out of PID, network and filesystem isolation together. Impossible to misread, impossible to half-apply, and the config line is unmistakable — and a subject needing only host process visibility also gets your whole filesystem.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Decomposed, plus an umbrella'
+description = 'Individual axes for precision and fullAccess = true as sugar for all of them. Both the careful and the blunt path — and the blunt one is what people will copy from examples.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Named trust tiers'
+description = 'policy.<subject>.trust = confined | privileged | unconfined, each expanding to a documented set. Reads as intent rather than mechanism — and the tiers are an opinion about which axes belong together, which is the thing decomposition avoids.'
+preview = ""
+recommended = false
+
+[[entry.fix]]
+from = 'policy.<subject>.host = { pid; net; filesystem; }'
+to = 'policy.<subject>.[unconfined] = { [processTable]; [network]; filesystem; }'
+
+[[entry.quote]]
+key = 'O-7ddce4'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Decomposed, no umbrella flag
+
+policy.<subject>.[unconfined] = { [processTable]; [network]; filesystem; } — each declared separately, each warned about separately. [...] The line you write says exactly which invariant you are breaking.'''
+
+[[entry]]
+time = 2026-08-22T22:38:21.274Z
+question = "Closing this properly needs each subject's userns owned by a UID the session user does not control — a privileged component. Is that door open?"
+chosen = ['Closed — document the boundary']
+text = "#1, closed—document the boundary; and we should give at least a somewhat clean path to run services *under* nihil instead of next to it. A system that is adopting Nihil and keeps their postgres running is root is the admin's problem that could have been solved by running it as a service user; the same way systemd user-service risks could be mitigated by running them under a nihil subject on session launch. If you have a service that needs to run even when nihil isn't launched, you make a service user for that."
+fix = []
+
+[[entry.option]]
+label = 'Closed — document the boundary'
+description = 'No privileged component. The boundary is stated: Nihil isolates subjects from each other, and does not defend against anything already running unconfined as you. That is §2 as written, and adding a setuid helper or a root daemon would contradict the design everywhere else it avoided one.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Post-v1, explicitly'
+description = 'Listed as a known hardening path: a small privileged service that creates subject namespaces under a UID you do not own, closing /proc/<pid>/root for host processes too. Names the ceiling and leaves it reachable — and it commits to eventually shipping a privileged component.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Open now for host.pid only'
+description = 'A privileged namespace creator only where host.pid is granted, so that axis stops being total. Targets the one place the model actually breaks — and it is a privileged component shipped in v1 for an escape hatch most users will never set.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-2b8c31'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = '[...] closed—document the boundary; and we should give at least a somewhat clean path to run services *under* nihil instead of next to it. [...]'
+
+[[entry.quote]]
+key = 'O-424f8a'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = 'No privileged component. The boundary is stated: Nihil isolates subjects from each other, and does not defend against anything already running unconfined as you. [...]'
+
+[[entry]]
+time = 2026-08-22T22:38:21.274Z
+question = 'How are unconfined subjects surfaced?'
+chosen = []
+text = "I'm thinking a marker on the subject's window and on its bar icon. The bar shows icons for all running subjects regardless of window status; so a user can tell if even a headless one is running with high permissions. Build warnings for something most people will have (a full-access terminal) is bad DevEx; and a notification on every startup saying your common config is \"insecure\" is bad UX. Explain & logs should also contain the warning. Thoughts?"
+fix = []
+
+[[entry.option]]
+label = 'Session summary, marker, explain'
+description = 'One notification at session start listing every unconfined subject and its axes, a persistent window marker, and explain output. Survives config inheritance, cannot scroll past, needs no acknowledgement field, and reuses mechanisms that already exist. Build warnings still fire, naming the real consequence rather than a generic caution.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Build warning and explain only'
+description = 'Named at build time and inspectable afterwards, with nothing at runtime. No compositor chrome and no login-time notification to dismiss — and an inherited config hides its escape hatches from anyone who did not run the rebuild.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Everything, plus acknowledgement'
+description = 'Session summary, marker, explain, and a required field restating the consequence or the build fails. Impossible to set by copying without reading — and acknowledgement fields get copied along with the setting they guard.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Marker only'
+description = 'A persistent window marker and nothing else. Continuously visible, zero noise at build or login — and a headless unconfined subject has no window to mark.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-1a9181'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = "I'm thinking a marker on the subject's window and on its bar icon. The bar shows icons for all running subjects regardless of window status; so a user can tell if even a headless one is running with high permissions. Build warnings for something most people will have (a full-access terminal) is bad DevEx; and a notification on every startup saying your common config is \"insecure\" is bad UX. Explain & logs should also contain the warning. [...]"
+
+[[entry]]
+time = 2026-08-22T22:38:21.274Z
+question = 'host.pid transitively grants read access to every other subject via /proc/<pid>/root. How is that resolved?'
+chosen = ['Keep it, name the consequence']
+text = ""
+
+[[entry.option]]
+label = 'Keep it, name the consequence'
+description = "host.pid stays, and every surface that mentions it says what it actually does: this subject can read every other subject's files. It is not a narrow axis and the documentation stops implying it is. Nothing is closed — the guarantee is that you knew."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'host.pid implies the other axes'
+description = 'Setting host.pid asserts unless host.filesystem is also set, since it grants that access regardless. The config cannot understate what it does, and reading the line tells the truth — and it forces a subject that only wanted process visibility to also declare filesystem access it does not use.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Drop host.pid, serve data via ctl'
+description = 'No PID axis at all; a subject with the ctl grant gets a processes verb returning the host table, attributed by subject. The model stays intact with no total-access axis — and native btm and htop stop working, which is what you wanted the escape hatch for.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Keep it, plus a ctl alternative'
+description = 'host.pid remains for people who want real tooling, and nihilctl exposes the process table so most cases never need it. Both paths, with the safe one documented as the default answer — and two ways to do one thing.'
+preview = ""
+recommended = false
+
+[[entry.fix]]
+from = 'host.pid stays'
+to = '[unconfined.processTable] stays'
+
+[[entry.quote]]
+key = 'O-99cef0'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Keep it, name the consequence
+
+[unconfined.processTable] stays, and every surface that mentions it says what it actually does: this subject can read every other subject's files. It is not a narrow axis and the documentation stops implying it is. Nothing is closed — the guarantee is that you knew.'''
+
+[[entry]]
+time = 2026-08-22T23:02:47.413Z
+question = 'Confirm the guardrail shape with those refinements?'
+chosen = []
+text = "I wouldn't frame host.pid as \"breaking other subjects\"—it gives the subject that has host.pid full access to the other subjects, *not the other way around at all*. host.pid is almost as common as host.filesystem because of top; so build warning is still bad DevEx. Copy-pasting code from the internet and letting AI write your host's infra without review is all bad practice; not Nihil's problem. There *does* need to be an indicator for both the developer and the user though. For the user, it's the marker. For the developer, what the line of code reads is the best option (plus documentation and logging)—nix builds can get completely flooded with other warnings too and/or the build warnings can get completely washed out by all the rest of the output like the nh graph and compilation messages. The submodule's name should be clear and standout without being hideous: not `BREAKTHEMODELANDGIVEFULLACCESSTO`, but also not `host`. something like `giveSubjectFullAccessTo` is getting there, but i want you to reason about what would be best."
+
+[[entry.option]]
+label = 'Authority marker, host.pid warns only'
+description = 'The unconfined marker is authority-class chrome on both the window and the bar icon, not suppressible by bar config. Build warnings fire only for host.pid, the axis that breaks other subjects. explain and logs carry every axis. No startup notification, no acknowledgement field.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Authority marker, no build warnings'
+description = 'Exactly as you described — markers, explain and logs, nothing at build time. Completely clean rebuilds and the signal lives where you look all day — and a headless appliance or a fleet-pushed config has no screen, so host.pid arrives with no signal until someone reads a log.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Authority marker, warn on pid and filesystem'
+description = 'Markers plus build warnings on the two axes that grant broad read access. Slightly wider net — and host.filesystem is the common terminal case, so the warning fires on nearly every desktop and stops meaning anything.'
+preview = ""
+recommended = false
+
+[[entry.fix]]
+from = 'frame host.pid as'
+to = 'frame [unconfined.processTable] as'
+
+[[entry.fix]]
+from = 'that has host.pid full access'
+to = 'that has [unconfined.processTable] full access'
+
+[[entry.quote]]
+key = 'Q-4035ab'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = "[...] There *does* need to be an indicator for both the developer and the user though. For the user, it's the marker. For the developer, what the line of code reads is the best option (plus documentation and logging)—nix builds can get completely flooded with other warnings too and/or the build warnings can get completely washed out by all the rest of the output like the nh graph and compilation messages. [...]"
+
+[[entry.quote]]
+key = 'Q-1860a5'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = "I wouldn't frame [unconfined.processTable] as \"breaking other subjects\"—it gives the subject that has [unconfined.processTable] full access to the other subjects, *not the other way around at all*. [...]"
+
+[[entry]]
+time = 2026-08-22T23:29:35.913Z
+question = 'What is the escape hatch called?'
+chosen = ['unconfined.{filesystem,processTable,network}']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'unconfined.{filesystem,processTable,network}'
+description = 'Shares its word with the threat model, so the config and §2 teach each other. Standard security vocabulary, short enough not to be aliased, greps cleanly, and the sub-keys name what you get rather than which namespace was skipped.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'escapes.{filesystem,processTable,network}'
+description = 'policy.shell.escapes.filesystem = true reads as an act rather than a state — the subject escapes confinement. More visceral than unconfined and impossible to misread as neutral — and it is not a term any other security tooling uses, so it teaches nothing outside Nihil.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'unsandboxed.{filesystem,processTable,network}'
+description = 'Plain, unglamorous and immediately legible to anyone who has met Flatpak or Firejail. No jargon to learn — and sandbox is not a word the design uses anywhere, since Nihil deliberately describes itself as trust scoping rather than sandboxing.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'isolation.{filesystem,processTable,network} = false'
+description = 'Names the property being given up, with the safe value as the default true. Reads as turning something off, which is what it is — and a false for the dangerous setting inverts the usual scan-for-true reading, which is easy to miss in a long config.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-a60e83'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+unconfined.{filesystem,processTable,network}
+
+Shares its word with the threat model, so the config and §2 teach each other. Standard security vocabulary, short enough not to be aliased, greps cleanly, and the sub-keys name what you get rather than which namespace was skipped.'''
+
+[[entry]]
 time = 2026-08-24T23:10:02.113Z
 question = 'noexec is never considered anywhere in the design.'
 chosen = ['Exec becomes part of the path mode']
@@ -317,7 +968,7 @@ preview = ""
 recommended = false
 
 [[entry.quote]]
-key = 'Q-db1bb2'
+key = 'O-db1bb2'
 class = 'Selected'
 confidence = 'confirmed'
 excerpt = '''
@@ -518,7 +1169,7 @@ preview = ""
 recommended = false
 
 [[entry.quote]]
-key = 'Q-f785ab'
+key = 'O-f785ab'
 class = 'Selected'
 confidence = 'confirmed'
 excerpt = '''
@@ -561,7 +1212,7 @@ preview = ""
 recommended = false
 
 [[entry.quote]]
-key = 'Q-ab78a9'
+key = 'O-ab78a9'
 class = 'Selected'
 confidence = 'confirmed'
 excerpt = '''
@@ -660,7 +1311,7 @@ preview = ""
 recommended = false
 
 [[entry.quote]]
-key = 'Q-83c864'
+key = 'O-83c864'
 class = 'Selected'
 confidence = 'confirmed'
 excerpt = '''

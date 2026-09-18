@@ -17,7 +17,7 @@ columns = ["scope", "kind", "covers"]
 headers = ["Scope", "Kind", "Covers"]
 
 [provenance]
-key = "Q-83c864"
+key = "O-83c864"
 
 [[entry]]
 scope = "model"

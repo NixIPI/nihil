@@ -13,7 +13,7 @@ columns = ["class", "nodes", "notes"]
 headers = ["Class", "Nodes", "Notes"]
 
 [provenance]
-key = "Q-05fa04"
+key = "O-05fa04"
 
 [[entry]]
 class = "gpu"

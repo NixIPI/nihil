@@ -11,7 +11,7 @@ columns = ["mode", "meaning"]
 headers = ["Mode", "Meaning"]
 
 [provenance]
-key = "Q-db1bb2"
+key = "O-db1bb2"
 
 [[entry]]
 mode = "ro"

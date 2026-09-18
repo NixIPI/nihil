@@ -10,8 +10,7 @@ columns = ["namespace", "notes"]
 headers = ["Namespace", "Notes"]
 
 [provenance]
-class = "Derived"
-confidence = "confirmed"
+key = "D-4ae91b"
 
 [[entry]]
 namespace = "CLONE_NEWNS"

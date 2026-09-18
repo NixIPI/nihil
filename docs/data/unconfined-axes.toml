@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Jaxxen
+
+title = "Unconfined axes"
+description = """
+Each axis is declared per subject and defaults to absent. An axis waives one \
+kernel isolation boundary and nothing else: no axis implies another, and none \
+of them grants a Wayland capability. The sub-keys name what the subject \
+receives rather than which namespace was skipped, so a line of policy says what \
+it does without naming the mechanism that does it."""
+columns = ["axis", "waives", "consequence"]
+headers = ["Axis", "What it waives", "Consequence"]
+
+[provenance]
+key = "O-a60e83"
+
+[[entry]]
+axis = "`unconfined.filesystem`"
+waives = "Mount isolation — the subject's filesystem view is the host's"
+consequence = "The real home and everything else the session user can read is present, in place, unmediated by policy"
+
+[[entry]]
+axis = "`unconfined.processTable`"
+waives = "PID isolation — the subject sees the host process table"
+consequence = "Transitively grants read access to every other subject's files through `/proc/<pid>/root`"
+
+[[entry]]
+axis = "`unconfined.network`"
+waives = "Network isolation — the subject uses the host network namespace rather than its own"
+consequence = "Reaches every interface and every listener the session user can reach, outside `nihilnet`"

@@ -4,13 +4,15 @@
 title = "System prerequisites and assertions"
 description = """
 Checked by the NixOS module at build time where possible. An assertion refuses \
-the build; a warning names a hazard the administrator has chosen."""
+the build. A warning names a condition of the host that Nihil cannot enforce \
+and did not choose — never a line of policy somebody wrote deliberately, \
+because a declaration is its own signal and a warning that fires on the ordinary \
+case is a warning nobody reads."""
 columns = ["condition", "kind", "why"]
 headers = ["Condition", "Kind", "Why"]
 
 [provenance]
-class = "Derived"
-confidence = "confirmed"
+key = "D-e5b9cc"
 
 [[entry]]
 condition = "Unprivileged user namespaces available"
@@ -112,17 +114,3 @@ condition = "Forbidden path granted"
 kind = "assertion"
 why = "`~/.local/share/nihil`, `~/.config/nihil`, `/etc/nihil`, `/run/nihil`, `/nix/var/nix`, `/etc/shadow` and the control directory"
 
-[[entry]]
-condition = "Grant broad enough to be effectively everything"
-kind = "warning"
-why = "`$HOME` itself, or `/`"
-
-[[entry]]
-condition = "`unconfined.processTable` granted"
-kind = "warning"
-why = "Reads every other subject's private home through `/proc/<pid>/root`. Not a narrow axis."
-
-[[entry]]
-condition = "Path grant shadowing private-home content"
-kind = "warning"
-why = "Both sides are statically known, so the collision is visible at build time"
