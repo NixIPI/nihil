@@ -170,6 +170,8 @@ struct Index {
     commitments: Vec<(String, String, String, String)>,
     /// For each corpus key, the chapters citing it as `(chapter, path)`.
     citations: BTreeMap<String, Vec<(String, String)>>,
+    /// For each part index's path, its chapters as `(chapter, path, opening)`.
+    chapters: BTreeMap<String, Vec<(String, String, String)>>,
 }
 
 /// Every quotation and derived statement the corpus defines, by key.
@@ -243,6 +245,18 @@ fn gather(node: &Value, index: &mut Index, data: &Path) {
                         .or_default()
                         .push((name.to_string(), path.to_string()));
                 }
+
+                // A part index lists the chapters under it. SUMMARY.md already
+                // says what those are, so the list is taken from the book
+                // rather than written a second time beside it.
+                let under: Vec<(String, String, String)> = map
+                    .get("sub_items")
+                    .and_then(Value::as_array)
+                    .map(|items| items.iter().filter_map(chapter_entry).collect())
+                    .unwrap_or_default();
+                if !under.is_empty() {
+                    index.chapters.insert(path.to_string(), under);
+                }
             }
             for (_, v) in map.iter() {
                 gather(v, index, data);
@@ -254,6 +268,59 @@ fn gather(node: &Value, index: &mut Index, data: &Path) {
             }
         }
         _ => {}
+    }
+}
+
+/// One chapter under a part index, as `(name, path, opening sentence)`.
+///
+/// The line beside each chapter is the chapter's own opening sentence rather
+/// than a description kept next to the list, so a part index cannot drift from
+/// what its chapters say and a chapter that is not written yet says so itself.
+fn chapter_entry(item: &Value) -> Option<(String, String, String)> {
+    let chapter = item.get("Chapter")?;
+    let name = chapter.get("name").and_then(Value::as_str)?;
+    let path = chapter.get("path").and_then(Value::as_str)?;
+    let content = chapter.get("content").and_then(Value::as_str).unwrap_or("");
+    Some((name.to_string(), path.to_string(), opening(content)))
+}
+
+/// A chapter's first sentence, as its own page opens.
+///
+/// The licence header and the title are skipped; what is left is the first
+/// paragraph, and a paragraph's first sentence is as much of it as belongs
+/// beside a link. Every chapter is therefore written so that its opening
+/// sentence stands alone, which is a discipline worth having anyway.
+fn opening(content: &str) -> String {
+    let mut paragraph = String::new();
+    let mut in_comment = false;
+    for line in content.lines() {
+        let line = line.trim();
+        if in_comment {
+            in_comment = !line.ends_with("-->");
+            continue;
+        }
+        if line.starts_with("<!--") {
+            in_comment = !line.ends_with("-->");
+            continue;
+        }
+        if line.is_empty() || line.starts_with('#') {
+            if paragraph.is_empty() {
+                continue;
+            }
+            break;
+        }
+        if !paragraph.is_empty() {
+            paragraph.push(' ');
+        }
+        paragraph.push_str(line);
+    }
+
+    // A sentence ends at a full stop followed by a space, which is the only
+    // form that occurs in an opening line. A paragraph holding no such break
+    // is one sentence already.
+    match paragraph.find(". ") {
+        Some(at) => paragraph[..=at].to_string(),
+        None => paragraph,
     }
 }
 
@@ -551,8 +618,27 @@ fn index(which: &str, sources: &Sources, here: &str) -> String {
         "quotes" => quote_listing(sources, here),
         "options" => option_listing(sources, here),
         "derived" => derived_listing(sources, here),
+        "chapters" => chapter_listing(sources, here),
         other => panic!("nihil-mdbook: {other:?} is not an index this book keeps"),
     }
+}
+
+/// The chapters of the part this page introduces.
+fn chapter_listing(sources: &Sources, here: &str) -> String {
+    let Some(rows) = sources.index.chapters.get(here) else {
+        panic!("nihil-mdbook: {here:?} has no chapters under it to list");
+    };
+    let mut out = String::new();
+    for (name, path, opening) in rows {
+        let link = format!("[{name}]({})", relative(here, path));
+        if opening.is_empty() {
+            out.push_str(&format!("- {link}\n"));
+        } else {
+            out.push_str(&format!("- {link} — {opening}\n"));
+        }
+    }
+    out.push('\n');
+    out
 }
 
 fn listing(rows: &[(String, String, String, String)], here: &str, heading: &str) -> String {
@@ -586,7 +672,12 @@ fn derived_listing(sources: &Sources, here: &str) -> String {
             "| `{}` | {} | {} | {} |\n",
             statement.key,
             statement.confidence,
-            escape(&statement.statement),
+            // A statement is recorded text rather than authored markdown — it
+            // is the wording the author read and agreed to, and adding
+            // backticks to it afterwards would change what the record claims
+            // they accepted. So its angle brackets are escaped here, as a
+            // quotation's are, rather than left to the cell rule.
+            escape(&escape_html(&statement.statement)),
             cited_by(sources, &statement.key, here)
         ));
     }
