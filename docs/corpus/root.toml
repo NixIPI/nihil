@@ -5,6 +5,77 @@
 # Written by `nihil-corpus`; every entry is reproduced from the archive.
 
 [[entry]]
+time = 2026-07-21T06:37:44.628Z
+question = 'What is the subject of a policy — the thing a grant is attached to?'
+chosen = []
+text = '#1 (Nix store path / derivation) is how policy works in v1, declared profiles/persona are a potential post-v1 feature.'
+fix = []
+
+[[entry.option]]
+label = 'Nix store path / derivation'
+description = 'Policy keyed to the package output path. Content-addressed, unspoofable, and identical to how Nihil already computes the runtime closure to bind in. Two builds of the same program are the same subject; a renamed binary is not.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Declared profile / persona'
+description = "User declares profiles ('work-browser', 'scratch', 'media') with grant sets; packages are assigned into profiles. Policy attaches to the role, not the binary — one browser can run as two subjects."
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'App-id (desktop entry)'
+description = 'Keyed to xdg app-id. Familiar, portable, matches Flatpak/portal conventions — but the id is self-declared by the client, so identity rests on the launcher rather than on content.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Launch instance'
+description = 'Every launch is its own subject. Declarations are templates; each spawn can be narrowed further at launch time and nothing is shared between two instances of the same program.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-0cb5b8'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = '#1 (Nix store path / derivation) is how policy works in v1, declared profiles/persona are a potential post-v1 feature.'
+
+[[entry]]
+time = 2026-07-21T07:06:48.954Z
+question = 'A sandboxed subject wants to spawn a child in a *different* namespace — the Steam-launches-a-game case. What happens in v1?'
+chosen = ['No sub-spawn — children inherit']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'No sub-spawn — children inherit'
+description = "(Recommended for v1) A subject gets one namespace; every fork/exec below it lives there. Steam's games run with Steam's grants — Steam is the subject, not the game. Honest, tiny, and matches 'derivation is the subject' exactly: the game isn't a separate derivation Nihil knows about. Ships v1; the Steam story is 'Steam is one blast radius'."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Nihil-brokered spawn over ctl'
+description = "Policy declares that subject A may request spawn of subjects in a named set; A asks over the ctl socket, Nihil builds the child namespace from the *child's own* static declaration. A never describes the child's grants — it only names it. The Flatpak Spawn analogue, but with no runtime-authored policy."
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Permit nested user namespaces'
+description = "Nihil doesn't block CLONE_NEWUSER inside a namespace; Steam/pressure-vessel builds its own containers as it does today. Nihil's grants are the outer bound and can only be narrowed. Zero work for Nihil, but the inner boundary is invisible to policy and unauditable."
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-dbd02e'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+No sub-spawn — children inherit
+
+[...] A subject gets one namespace; every fork/exec below it lives there. Steam's games run with Steam's grants — Steam is the subject, not the game. Honest, tiny, and matches 'derivation is the subject' exactly: the game isn't a separate derivation Nihil knows about. [...]'''
+
+[[entry]]
 time = 2026-07-21T08:48:32.411Z
 question = "Confirm the nesting model, given that nesting widens the kernel attack surface even though it can't widen policy?"
 chosen = []
@@ -65,6 +136,40 @@ key = 'Q-0eee8f'
 class = 'Stated'
 confidence = 'confirmed'
 excerpt = "[...] If I want to see btop, I `ssh ::1` then `btop`. I've personally never seen polkit used on NixOS and I can never tell if GameMode does anything anyway. [...]"
+
+[[entry]]
+time = 2026-07-21T08:48:32.411Z
+question = "Where does a subject's runtime dir and Wayland listener actually live?"
+chosen = []
+text = '''
+Several plausible paths here, with differing systems needing different paths. If machine A is to not be monitored, then #2 (fully pinned, nothing host-visible) should be applied. If machine B runs everything under the nihil desktop experience besides ssh and needs remote management via ssh, then #1 (pinned ns, host metadata dir) or #3 (host-visible dir, accept the exposure) should be applied depending on the level of access they need.
+
+I think the default should be #2 (fully pinned, nothing host-visible) with all 3 paths being developed together in v1. `policy.runtime.pinned = true/false` (true by default) and `policy.runtime.reportMetadata = true/false` (false by default)'''
+fix = []
+
+[[entry.option]]
+label = 'Pinned ns, host metadata dir'
+description = 'Runtime dir and listener live in a pinned per-subject mount namespace, unreachable from the host — so a systemd user service or SSH session can neither enumerate your subjects nor impersonate one. Alongside it, Nihil writes a host-visible metadata dir (subject hash, pid, status, no sockets) purely for tooling.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Fully pinned, nothing host-visible'
+description = "Option 3 as described, with no metadata dir at all. Every introspection goes through the ctl socket, including nihilctl's. Maximum absence — from outside Nihil there is no evidence any subject exists. Debugging gets meaningfully harder."
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Host-visible dir, accept the exposure'
+description = "Option 1 as originally described: /run/user/$UID/nihil/<subject>/ on the host. Simple, debuggable, systemd-conventional. Accepts that anything running as your UID outside Nihil can enumerate subjects and connect as one — defensible only if nothing ever runs outside Nihil's launcher."
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-57bb7b'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = '[...] I think the default should be #2 (fully pinned, nothing host-visible) with all 3 paths being developed together in v1. [...]'
 
 [[entry]]
 time = 2026-07-21T21:52:32.901Z
@@ -304,6 +409,120 @@ Limits plus a defined response
 Per-subject limits as in option 1, but policy also declares what happens on breach — refuse the request, kill the surface, or terminate the subject — rather than a single hardcoded behavior. Pairs naturally with the failed-attempt lockscreen policy you described.'''
 
 [[entry]]
+time = 2026-07-22T02:56:29.652Z
+question = 'Is there a bar in v1, and what is it?'
+chosen = ['Native, drawn by Nihil']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Native, drawn by Nihil'
+description = 'Consistent with the internal lock and native launcher. Nihil already knows workspaces, subjects, focus and outputs — a client bar would need foreign-toplevel, ctl query and layer-shell just to learn what Nihil already has. No subject gets window-enumeration rights, and Nihil owns bar UI, theming and config surface.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Client bar via layer-shell'
+description = 'Bars are subjects with the layer-shell capability, so waybar and friends work. Nihil ships no bar UI and users get the whole ecosystem — and any bar that shows window titles or workspace state needs foreign-toplevel or ctl query, making the bar the one subject that can enumerate everything you run.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Native bar, layer-shell also exposed'
+description = 'Nihil draws its own bar needing no grants, and layer-shell remains a named capability for anyone who wants to replace it or add overlays. Safe default, ecosystem compatibility, and both a bar implementation and a protocol surface to maintain.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'No bar in v1'
+description = "No native bar, no layer-shell. Workspace and status information is available through ctl query only. Smallest surface and nothing to theme — and a desktop with no visible indication of which workspace you're on."
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-0503a2'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Native, drawn by Nihil
+
+Consistent with the internal lock and native launcher. Nihil already knows workspaces, subjects, focus and outputs — a client bar would need foreign-toplevel, ctl query and layer-shell just to learn what Nihil already has. No subject gets window-enumeration rights, and Nihil owns bar UI, theming and config surface.'''
+
+[[entry]]
+time = 2026-07-22T03:40:24.459Z
+question = "Confirm the identity model — exec'd path is identity, name is a pointer, rebuilds behave like generations?"
+chosen = ['Path is identity, name repoints']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Path is identity, name repoints'
+description = "The exec'd wrapper path is the subject. A rebuild repoints the name; the old keeper keeps serving processes launched from the old path and a new launch creates a keeper for the new one. Identical to how NixOS generations work — running things keep their generation, new things get the current one."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Path is identity, old keepers reaped'
+description = "Same identity model, but when a name repoints, Nihil actively tears down the old subject's keeper once its last process exits rather than letting it linger for the session. Avoids accumulating stale generations across a session with several rebuilds, at the cost of a teardown path with running-process edge cases."
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Path is identity, rebuild blocked mid-session'
+description = "Same identity model, but Nihil refuses to run two generations of one name simultaneously — a repointed name can't launch until the old subject is fully closed, and says so. Exactly one generation of anything is live at a time, and a rebuild can make an app temporarily unlaunchable."
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-7608c7'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Path is identity, name repoints
+
+[...] A rebuild repoints the name; the old keeper keeps serving processes launched from the old path and a new launch creates a keeper for the new one. Identical to how NixOS generations work — running things keep their generation, new things get the current one.'''
+
+[[entry]]
+time = 2026-07-22T03:40:24.459Z
+question = 'Given the cost breakdown, how do keeper and helper lifetimes split?'
+chosen = ['Keeper session-lived, helpers lazy']
+text = 'Option 1, with manual `nihilctl list` and `nihilctl teardown <subject>` available to use if needed.'
+fix = []
+
+[[entry.option]]
+label = 'Keeper session-lived, helpers lazy'
+description = "The keeper lives for the session — it costs under a megabyte and it's what makes relaunch a setns and preserves single-instance state. XWayland and the bus daemon start on first actual need and are torn down when their last consumer closes, without disturbing the namespaces or runtime dir. Cost follows use rather than declaration."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Keeper session-lived, helpers too'
+description = 'Everything a subject has is created on first launch and lives until session end. One lifetime rule, no lazy-start state machine, no teardown races — and a subject you opened once at login holds an XWayland for the rest of the day.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Lazy helpers, keeper idle-reaped'
+description = 'Helpers lazy as in option 1, and the keeper itself is reaped after a configurable idle period with no processes. Nothing accumulates at all across a long session — and the timer can expire between closing a window and reopening it, silently discarding runtime-dir state and single-instance registration.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-9c5648'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = '[...] manual `nihilctl list` and `nihilctl teardown <subject>` available to use if needed.'
+
+[[entry.quote]]
+key = 'O-dea4fc'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Keeper session-lived, helpers lazy
+
+The keeper lives for the session — it costs under a megabyte and it's what makes relaunch a setns and preserves single-instance state. XWayland and the bus daemon start on first actual need and are torn down when their last consumer closes, without disturbing the namespaces or runtime dir. Cost follows use rather than declaration.'''
+
+[[entry]]
 time = 2026-07-22T05:03:28.745Z
 question = "You wanted \"after X failed attempts, kill all subjects.\" What's the shape of that policy?"
 chosen = ['Declared escalation ladder']
@@ -415,6 +634,40 @@ Per-portal attrset with a mode
 policy.<subject>.portals.<Name>.mode = allow | prompt | deny, merging over policy.default.portals with subject winning. Fully unambiguous, expresses deny-for-this-subject, and a Nix enum means typos fail at build time. More verbose than lists.'''
 
 [[entry]]
+time = 2026-07-22T21:33:39.915Z
+question = 'Terminology - what replaces floor?'
+chosen = ['Mechanism and provision']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Mechanism and provision'
+description = 'Mechanism is what Nihil constructs to make a subject exist - keeper, namespaces, cgroup - and is not declarable. Provision is everything mounted, connected or exposed, and is entirely declarable. The split is real and the words carry it without implying an unremovable minimum.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Keep floor, redefine it'
+description = 'Floor keeps the name but means only the mechanism half. Least churn in notes and conversation so far - and the word still suggests a level you cannot go below, which is now false.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Substrate and grants'
+description = 'Substrate for what Nihil constructs, grants for everything provisioned. Grants is already the word used throughout for the declarable half, so only one new term is introduced rather than two.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-991048'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Mechanism and provision
+
+Mechanism is what Nihil constructs to make a subject exist - keeper, namespaces, cgroup - and is not declarable. Provision is everything mounted, connected or exposed, and is entirely declarable. The split is real and the words carry it without implying an unremovable minimum.'''
+
+[[entry]]
 time = 2026-07-25T18:38:41.644Z
 question = 'Mesa lives in /run/opengl-driver, not in any package closure. Same for /bin/sh, fonts, the locale archive, nsswitch.conf, machine-id, hosts and resolv.conf. How do subjects get them?'
 chosen = ['Named sets, pulled by grants']
@@ -455,6 +708,40 @@ Named sets, pulled by grants
 Nihil defines named system provision sets - graphics, shell, fonts, locale, certs, dns, ipc. Grants pull them automatically: the GPU grant pulls graphics, net pulls dns and certs. Baseline pulls shell, fonts and locale. Named, auditable, and a zero config can enumerate them by name from the baseline attribute.'''
 
 [[entry]]
+time = 2026-07-25T18:38:41.644Z
+question = 'unshare(CLONE_NEWUSER) and setns into a userns both require a single-threaded caller. Nihil is multithreaded. Where do namespace operations happen?'
+chosen = ['Spawn helper becomes the keeper']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Spawn helper becomes the keeper'
+description = 'Nihil forks and execs a helper that creates the namespaces and then stays as the keeper - PID 1, single-threaded, holding CAP_SYS_ADMIN in its own userns. Later mutations, including portal bind mounts, are requests sent to that keeper over a control pipe with the fd attached. Nihil never calls setns at all.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Generic helper forked per operation'
+description = "One nihil-helper binary, forked and exec'd for each operation - construct, mount, teardown - which setns into the target and exits. The keeper stays passive. One binary and one code path, at the cost of a fork and a namespace entry per operation."
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Keeper passive, Nihil forks per mutation'
+description = "The keeper only holds namespaces and reaps; every mutation is a fresh forked child from Nihil that enters and acts. Keeps the keeper trivial and gives the mutation path Nihil's full context - and repeats the namespace-entry cost on every portal grant."
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-2ddac3'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Spawn helper becomes the keeper
+
+Nihil forks and execs a helper that creates the namespaces and then stays as the keeper - PID 1, single-threaded, holding CAP_SYS_ADMIN in its own userns. Later mutations, including portal bind mounts, are requests sent to that keeper over a control pipe with the fd attached. Nihil never calls setns at all.'''
+
+[[entry]]
 time = 2026-07-25T20:55:54.119Z
 question = 'Confirm the UID mapping, knowing rootless containers and sandboxed nix builds inside a subject will not work?'
 chosen = ['Single UID, range where declared']
@@ -481,6 +768,15 @@ recommended = false
 
 [[entry.quote]]
 key = 'O-189d57'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Single UID, range where declared
+
+Identity map by default; policy.<subject>.subuidRange grants a delegated range to the specific subjects that need it - a dev-tooling subject, say. The setuid path exists only where explicitly asked for, and it is one more grant type and one more assertion to write.'''
+
+[[entry.quote]]
+key = 'O-6e3b84'
 class = 'Selected'
 confidence = 'confirmed'
 excerpt = '''
@@ -527,6 +823,40 @@ excerpt = '''
 Fold into the limits framework
 
 limits.storageBytes covers the private home and every rw-granted path together, measured by the keeper, with the same declared breach response as every other limit - refuse, freeze or terminate. [...] Reactive: it detects after the write, it does not prevent it.'''
+
+[[entry]]
+time = 2026-07-26T00:30:10.043Z
+question = 'With no sub-spawn, a binary run inside a terminal is the terminal subject. So what actually creates an undeclared subject, and is the concept still doing work?'
+chosen = ['Remove the concept entirely']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Only ctl spawn of an undeclared path'
+description = 'The single path that creates one: ctl spawn naming a store path with no policy record. undeclared.allow governs whether that is permitted, and the window marker applies to it. Narrow, honest, and it makes the option about the control surface rather than an ambient property of the system.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Remove the concept entirely'
+description = 'Every subject comes from policy; ctl spawn of an unknown path is simply refused. One fewer option, one fewer state a window can be in, and undeclared.allow = false becomes the only behaviour - which is what true nihil was described as anyway.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Keep it, and cover keybinds too'
+description = 'Both ctl spawn and a keybind naming an undeclared path create one. Slightly broader, and it means settings - which are user-owned - can name a path that policy never declared, which is a user-writable route to a subject.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-4d14d5'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Remove the concept entirely
+
+Every subject comes from policy; ctl spawn of an unknown path is simply refused. One fewer option, one fewer state a window can be in, and undeclared.allow = false becomes the only behaviour - which is what true nihil was described as anyway.'''
 
 [[entry]]
 time = 2026-07-26T00:47:25.67Z
@@ -654,6 +984,126 @@ excerpt = '''
 Two classes, enforced by assertion
 
 Authority submodules - policy, subjects, lock, greeter - accept only $system, root or $nixipi, and their artifact always lands at a root-owned path. [...] A build error names the class when an illegal owner is set.'''
+
+[[entry]]
+time = 2026-08-22T20:06:28.364Z
+question = '§3.3 promises one generation per name, but gives no mechanism when the old generation never exits.'
+chosen = []
+text = "you shouldn't have to completely restart nihil when recompiling the app you're developing; and if you have librewolf open, `nh home switch --update`, and hit the keybind to open librewolf (now updated), it should still open but as a new subject. two subjects of one same-named app is proper here—their content is different, so their store path is different, so they're different subjects. nihil will clean up the remnants of the old subject when you close its last window/end its last active process/when you run`nihilctl kill <subject>`."
+
+[[entry.option]]
+label = 'New launches join the old keeper'
+description = 'While a generation has live processes, new launches join it and run the old store path. The new generation starts on the first launch after the old fully drains. Exactly the NixOS generation model — running things keep their generation — and it means a rebuild takes effect for a subject only after you close it completely.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Refuse until drained'
+description = 'A repointed name refuses to launch, naming the running generation, until the old subject fully closes. Nothing silently runs an old version and the state is always obvious — and a rebuild can make an app temporarily unlaunchable, which is surprising the first time.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Two generations, home keyed on identity'
+description = "Generations coexist safely because each store path gets its own private home. No draining, no refusal, no collision — and every rebuild touching a package resets that app's settings, history and profile."
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Two generations, shared home'
+description = "Both run, both mount the same private home, and the app's own single-instance handling deals with it. No new mechanism — and the failure mode is profile lock contention or corruption in exactly the apps people care about most."
+preview = ""
+recommended = false
+
+[[entry.fix]]
+from = 'when you run`nihilctl kill <subject>`'
+to = 'when you run `nihilctl kill <subject>`'
+
+[[entry.quote]]
+key = 'Q-67cdde'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = "you shouldn't have to completely restart nihil when recompiling the app you're developing; and if you have librewolf open, `nh home switch --update`, and hit the keybind to open librewolf (now updated), it should still open but as a new subject. two subjects of one same-named app is proper here—their content is different, so their store path is different, so they're different subjects. nihil will clean up the remnants of the old subject when you close its last window/end its last active process/when you run `nihilctl kill <subject>`."
+
+[[entry]]
+time = 2026-08-22T20:30:36.401Z
+question = 'Two generations of librewolf are live. They share a name, and the name keys the private home. Who gets the profile?'
+chosen = ['Shared by name, app arbitrates']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Shared by name, app arbitrates'
+description = "Both mount the same private home; the app's own profile lock decides. Librewolf's new generation reports the profile is in use, which is what happens on any system today. Nihil surfaces which generation holds it so the message is actionable. Apps without locking share state, which is normal and usually what you want mid-development."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Keyed on identity, seeded by reflink'
+description = 'Each store path gets its own home, copied from the previous generation at first launch — instant on btrfs. Generations are fully independent and state survives rebuilds — and changes made in the old generation after the copy are lost, and it needs a copy-on-write filesystem to be cheap.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Keyed on identity, fresh'
+description = 'Each generation starts with an empty home. Perfect separation, no locking, no copying — and every rebuild appears to erase your bookmarks, history and settings until the old generation is closed.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Shared by name, second gets it read-only'
+description = 'Nihil enforces exclusivity: the first live generation holds the home read-write, later ones get it read-only. No corruption possible without relying on app behaviour — and most applications fail confusingly on a read-only state directory rather than reporting it.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-0dd862'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Shared by name, app arbitrates
+
+Both mount the same private home; the app's own profile lock decides. Librewolf's new generation reports the profile is in use, which is what happens on any system today. Nihil surfaces which generation holds it so the message is actionable. Apps without locking share state, which is normal and usually what you want mid-development.'''
+
+[[entry]]
+time = 2026-08-22T20:30:36.401Z
+question = 'With two live generations sharing a name, how are they addressed — and you introduced nihilctl kill alongside the existing teardown.'
+chosen = ['name@short-hash, bare name is newest']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'name@short-hash, bare name is newest'
+description = 'nihilctl list shows librewolf@a3f9c1 and librewolf@7e21b0; a bare name resolves to the newest generation. kill is the verb, teardown becomes its alias for continuity. The hash is the store path prefix, so the address is the identity.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'name@ordinal'
+description = 'Generations numbered in the order they appeared this session — librewolf@1, librewolf@2. Easier to type and read aloud — and the number means nothing outside the session and does not correspond to anything in the store.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Bare name affects all generations'
+description = 'No disambiguator; kill librewolf tears down every generation of that name. Simplest possible interface — and there is no way to reap only the stale generation, which is the operation you actually want.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Full store path as the address'
+description = 'Subjects are addressed by what they are. Unambiguous and needs no naming scheme — and every command line carries a 52-character hash.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-25d34a'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+name@short-hash, bare name is newest
+
+nihilctl list shows librewolf@a3f9c1 and librewolf@7e21b0; a bare name resolves to the newest generation. kill is the verb, teardown becomes its alias for continuity. The hash is the store path prefix, so the address is the identity.'''
 
 [[entry]]
 time = 2026-08-22T21:59:03.829Z
@@ -895,6 +1345,114 @@ key = 'Q-1860a5'
 class = 'Stated'
 confidence = 'confirmed'
 excerpt = "I wouldn't frame [unconfined.processTable] as \"breaking other subjects\"—it gives the subject that has [unconfined.processTable] full access to the other subjects, *not the other way around at all*. [...]"
+
+[[entry]]
+time = 2026-08-22T23:02:47.413Z
+question = 'Session services as subjects need a lifecycle. How much service manager does Nihil become?'
+chosen = []
+text = "Nihil doesn't become a service manager; systemd user services should just be able to be ran under a Nihil subject. The Nihil keeper should be very stable, so restart implementation shouldn't be necessary; but reason about this."
+fix = []
+
+[[entry.option]]
+label = 'Restart policy, no dependency graph'
+description = "autostart entries take restart = never | on-failure | always with backoff, and Nihil restarts them in its own cgroup. Covers what session services actually need. Ordering stays out — a dependency graph is systemd's job and reimplementing it is where this stops being a compositor."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'systemd units call nihilctl spawn'
+description = 'Nihil supplies confinement; systemd user units supply restart, ordering and readiness by invoking nihilctl in the foreground. No service-manager code in Nihil at all and you keep the tooling you know — and it needs Nihil running before those units start, which its greetd-launched lifecycle does not naturally provide.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Restart plus ordering'
+description = 'Restart policy and a simple after/before ordering between autostart entries. An appliance with a service and a UI that depends on it can express itself — and ordering without readiness is a lie, so readiness follows, and then you have systemd.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Launch once, no lifecycle'
+description = 'autostart starts things and never restarts them. Nothing to design and no supervision loop — and a session service that crashes once is gone until you notice, which makes the migrate-from-systemd argument fail.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-4a5f91'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = "Nihil doesn't become a service manager; systemd user services should just be able to be ran under a Nihil subject. The Nihil keeper should be very stable, so restart implementation shouldn't be necessary; but reason about this."
+
+[[entry]]
+time = 2026-08-22T23:29:35.913Z
+question = 'Confirm the service lifecycle split?'
+chosen = []
+text = "#1, systemd drives, nihilctl spawn --wait; but we shouldn't hardcode things to where only systemd is supported—if someone wants to manager services under nihil subjects using s6 or something else, they should be able to."
+
+[[entry.option]]
+label = 'systemd drives, nihilctl spawn --wait'
+description = "No service manager in Nihil. Units order after graphical-session.target and invoke nihilctl, which stays foregrounded, forwards signals and exits with the subject's status. systemd keeps restart, ordering and readiness; every migrated unit is one fewer unconfined host process."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'systemd drives, plus autostart restart'
+description = 'The systemd bridge as above, and autostart entries additionally take a restart policy so a kiosk window comes back if it dies. Covers appliances that have no systemd units — and it is a supervision loop in Nihil after deciding not to have one.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'autostart only, no bridge'
+description = 'Everything starts through autostart; no nihilctl foreground mode and no systemd integration. One path, nothing to bridge — and a crashed service stays dead, and existing user units cannot be migrated at all.'
+preview = ""
+recommended = false
+
+[[entry.fix]]
+from = 'wants to manager services'
+to = 'wants to manage services'
+
+[[entry.quote]]
+key = 'Q-c55baa'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = "[...] we shouldn't hardcode things to where only systemd is supported—if someone wants to manage services under nihil subjects using s6 or something else, they should be able to."
+
+[[entry]]
+time = 2026-08-22T23:29:35.913Z
+question = 'There is no way to script Nihil — no verb changes focus, switches workspace, or queries window state.'
+chosen = []
+text = "There should be a sub-thesis where Nihil's isolation makes it so that whatever nonsensical glue scripts the widgets, it is logically impossible to weaken the security. This means that scripts that manipulate subject isolation shouldn't be possible; that a malicious bar dotfile can't do anything bad; and that the good developer should be able to curate as beautiful of a UI as they want to."
+fix = []
+
+[[entry.option]]
+label = 'Full command surface over ctl'
+description = 'Every keybind action is also a ctl verb, plus query verbs for windows, workspaces and outputs, and an event stream to subscribe to. One vocabulary drives keybinds, scripts and anything external — which also means the keybind action list and the IPC surface cannot drift apart.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Query and events only'
+description = 'Read-only: inspect state and subscribe to changes, but no way to act. Enough for status tooling and integrations with no risk of a script fighting the user for control — and you cannot script a workspace layout or write a window-management helper.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Full surface, gated per subject'
+description = 'The complete vocabulary, with policy.<subject>.ctl choosing which verbs a subject may use — read-only for a status tool, full control for a scripting host. Fine-grained — and it is a permission model over a command set that only ever runs as you.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Defer to post-v1'
+description = 'v1 ships the six existing verbs and scripting waits. Smallest surface now — and every comparable compositor ships one, and its absence will be the first thing anyone notices after the bar they cannot replace.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-315e62'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = "There should be a sub-thesis where Nihil's isolation makes it so that whatever nonsensical glue scripts the widgets, it is logically impossible to weaken the security. This means that scripts that manipulate subject isolation shouldn't be possible; that a malicious bar dotfile can't do anything bad; and that the good developer should be able to curate as beautiful of a UI as they want to."
 
 [[entry]]
 time = 2026-08-22T23:29:35.913Z

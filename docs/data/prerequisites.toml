@@ -85,9 +85,9 @@ kind = "assertion"
 why = "Denying nested user namespaces and the default filter both depend on it"
 
 [[entry]]
-condition = "Two configured names resolving to one store path"
+condition = "Two declared subjects resolving to one subject store path"
 kind = "assertion"
-why = "Expressible in the schema and unenforceable at runtime, since identity is the store path"
+why = "Identity is a subject's own store path, so two declarations that are one path are one subject — the build stops rather than silently serving one where two were written"
 
 [[entry]]
 condition = "`zero = true` with any option unset"

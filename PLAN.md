@@ -79,11 +79,23 @@ every decision the book cites.
 bare confidence note and no record of any confirmation; all four have been put
 to the author and carry `D-` keys. A data file that names no key is refused.
 
+**Subject identity is a derivation, which the policy compiler now owes.** Part I
+settles that a subject's identity is a store path of its own: the compiler emits
+one derivation per declared subject, whose content is that subject's compiled
+policy and whose closure is therefore exactly what its namespace is built from.
+Two consequences for build order — the compiler cannot be specified without it,
+and the lock file's per-subject entries are these paths. A store path is program
+identity, not subject identity, and several subjects may declare one program.
+
+**Nihil depends on Nix, not NixOS.** Subject identity is a store path on every
+platform Nihil runs on. What varies by platform is who writes the configuration,
+which is Part II's concern.
+
 ## Specification progress
 
 | Part | Status |
 |---|---|
-| I — Foundations | threat model and unconfined subjects written; the rest not started |
+| I — Foundations | written |
 | II — Configuration | not started |
 | III — Policy | not started |
 | IV — Isolation | not started |
