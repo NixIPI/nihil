@@ -27,6 +27,19 @@ pub fn run(root: &Path) -> Result<(), String> {
     let mut derivations: BTreeMap<String, &str> = BTreeMap::new();
     let mut requirement_hexes: BTreeSet<String> = hexes_in_book(root)?.into_iter().collect();
 
+    // --- a retired hex stays spent -----------------------------------------
+    //
+    // Until Nihil first runs, a replaced requirement is removed rather than
+    // superseded, so nothing in the book carries its hex any more. The list in
+    // the data layer is what keeps the hex spent: anything wearing it again
+    // would make a search for the old identifier land on something new.
+    let retired: BTreeSet<String> = retired_hexes(root)?.into_iter().collect();
+    for hex in requirement_hexes.intersection(&retired) {
+        problems.push(format!(
+            "docs/src: an identifier wears {hex}, which docs/data/retired.toml lists as retired"
+        ));
+    }
+
     for (name, file) in &files {
         for entry in &file.entries {
             for option in &entry.options {
@@ -63,6 +76,9 @@ pub fn run(root: &Path) -> Result<(), String> {
                     ));
                 }
                 let hex = quote.key.rsplit('-').next().unwrap_or_default().to_string();
+                if retired.contains(&hex) {
+                    problems.push(format!("{name}: {} wears a retired hex", quote.key));
+                }
                 if !requirement_hexes.insert(hex.clone()) {
                     problems.push(format!(
                         "{name}: {} reuses a hex already spoken for in the book",
@@ -92,6 +108,9 @@ pub fn run(root: &Path) -> Result<(), String> {
                 problems.push(format!("{name}: {:?} is not a derived key", derived.key));
             }
             let hex = derived.key.rsplit('-').next().unwrap_or_default().to_string();
+            if retired.contains(&hex) {
+                problems.push(format!("{name}: {} wears a retired hex", derived.key));
+            }
             if !requirement_hexes.insert(hex) {
                 problems.push(format!(
                     "{name}: {} reuses a hex already spoken for in the book",
@@ -103,6 +122,11 @@ pub fn run(root: &Path) -> Result<(), String> {
                     "{name}: {}: unknown confidence {:?}",
                     derived.key, derived.confidence
                 ));
+            }
+            if !derived.excerpt.is_empty() {
+                if let Err(problem) = derived_excerpt(&derived.excerpt, &derived.statement) {
+                    problems.push(format!("{name}: {}: {problem}", derived.key));
+                }
             }
             if derived.statement.trim().is_empty() {
                 problems.push(format!(
@@ -219,6 +243,57 @@ pub fn hexes_in_book(root: &Path) -> Result<Vec<String>, String> {
     let mut hexes = Vec::new();
     collect(&root.join("docs/src"), &mut hexes)?;
     Ok(hexes)
+}
+
+/// Check the part of a derived statement the book still stands behind.
+///
+/// It is held to the rule a quotation's excerpt is: the recorded words, with
+/// every cut marked. An excerpt with no cut would say nothing the statement
+/// does not, and one that fails to match would be an edit wearing a cut's
+/// clothes.
+pub fn derived_excerpt(excerpt: &str, statement: &str) -> Result<(), String> {
+    if !excerpt.contains("[...]") {
+        return Err("its excerpt cuts nothing, so it says nothing the statement does not".into());
+    }
+    matching::check(excerpt, statement)
+}
+
+/// Every hex spent on an identifier that has since left the book.
+///
+/// Read from `docs/data/retired.toml`, the list the book renders in Method. An
+/// identifier there is written as the book writes it, backticks and all, and
+/// only its hex matters: the pool is shared, so a retired requirement's digits
+/// are as unavailable to a quotation as to another requirement.
+pub fn retired_hexes(root: &Path) -> Result<Vec<String>, String> {
+    #[derive(serde::Deserialize)]
+    struct Retired {
+        #[serde(default)]
+        entry: Vec<Row>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Row {
+        identifier: String,
+    }
+
+    let path = root.join("docs/data/retired.toml");
+    if !path.exists() {
+        return Ok(Vec::new());
+    }
+    let raw = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let list: Retired =
+        toml::from_str(&raw).map_err(|e| format!("{}: cannot parse: {e}", path.display()))?;
+    list.entry
+        .iter()
+        .map(|row| {
+            let id = row.identifier.trim_matches('`');
+            let hex = id.rsplit('-').next().unwrap_or_default();
+            if hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit()) {
+                Ok(hex.to_string())
+            } else {
+                Err(format!("{}: {:?} is not an identifier", path.display(), row.identifier))
+            }
+        })
+        .collect()
 }
 
 /// The identifier prefixes a chapter spends a hex on.

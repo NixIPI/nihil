@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Jaxxen
+
+# Decisions this book quotes, extracted from one conversation.
+# Written by `nihil-corpus`; every entry is reproduced from the archive.
+
+[[entry]]
+time = 2026-10-30T20:54:05.652Z
+question = ""
+chosen = []
+text = "$system-manager should be reserved. system-manager is already real and does one of the things NixIPI would otherwise do. It's like home-manager but for the system. See https://github.com/numtide/system-manager"
+option = []
+fix = []
+
+[[entry.quote]]
+key = 'Q-fadd88'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = "$system-manager should be reserved. system-manager is already real and does one of the things NixIPI would otherwise do. It's like home-manager but for the system. [...]"
+
+[[entry]]
+time = 2026-10-30T21:23:40.649Z
+question = ""
+chosen = []
+text = 'the policy provider should have to set a nixpkgs version, either in its flake or in a provider-specific option.'
+option = []
+fix = []
+
+[[entry.quote]]
+key = 'Q-62f592'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = 'the policy provider should have to set a nixpkgs version, either in its flake or in a provider-specific option.'
+
+[[derived]]
+key = 'D-3d6b2c'
+confidence = 'confirmed'
+statement = '''
+Each prerequisite is checked by one side.
+- Nihil, after login: unprivileged user namespaces available; kernel supports `cgroup.kill` (5.14+); Landlock ABI sufficient for the declared `net` and `ipc` values; seccomp available.
+- The build where certain, otherwise Nihil, after login: greetd present; setuid `unix_chkpwd` present; PipeWire present; pasta present; cgroup v2 delegated to the user session; host `/proc` not mounted `hidepid>=1`; `/etc/subuid` delegation and `newuidmap` present when `subuidRange` is granted; `hardware.uinput.enable` set when `input-inject` is granted; `kernel.yama.ptrace_scope >= 1`; session user not in the `input` group.
+- The compiler: forbidden path granted; `zero = true` with any option unset; `portals` declared without `dbus.enable`; prompt-mode portal on a headless subject; two declared subjects resolving to one subject store path.
+- The NixOS module, with a hand-written map not checked: illegal owner for a submodule's trust class.'''
+time = 2026-10-30T20:48:28.733Z
+question = "The prerequisites table's \"Checked by\" column sorts the twenty conditions by your certainty rule. The last session did the sorting; you never confirmed it. Do you confirm it as written?"
+chose = 'Confirm'
+
+[[derived]]
+key = 'D-7f0829'
+confidence = 'confirmed'
+statement = "The subject artifact is built with nixpkgs' `writeText` from the nixpkgs its policy's owner sets, in the owner's flake or in an option of the owner's own; the compiler supplies none. Under `$system`, the system's nixpkgs is the one set. A policy whose owner sets no nixpkgs fails to compile. A subject's store path is therefore a function of its interchange, the compiler, and that nixpkgs, and an update to that nixpkgs that changes bash or stdenv repoints every subject, as a policy edit would."
+time = 2026-10-30T21:25:48.525Z
+question = "N-config-0c3e48, from your message: the policy's provider has to set the nixpkgs. Do you confirm the details I'd write around it? Once confirmed, D-d84a83's displayed clause \"a compiler update that changes bash or stdenv repoints every subject\" becomes false and gets cut."
+chose = 'Confirm'

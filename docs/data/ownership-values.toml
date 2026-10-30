@@ -27,7 +27,7 @@ artifact = "That user's configuration directory"
 [[entry]]
 value = "`root`"
 author = "Root, by hand or by any tool"
-artifact = "Root-owned path. Not build-validated."
+artifact = "Root-owned path. An authority submodule is validated when it is compiled."
 
 [[entry]]
 value = "`<username>`"
@@ -37,4 +37,4 @@ artifact = "That user's configuration directory"
 [[entry]]
 value = "`$<provider>`"
 author = "An external provider such as `$nixipi` or `$terraform`"
-artifact = "Per trust class. `$nixipi` is reserved and unimplemented in v1."
+artifact = "Per trust class. `$nixipi` and `$terraform`, under any of its names, are reserved and unimplemented in v1."

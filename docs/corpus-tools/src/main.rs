@@ -43,6 +43,7 @@ fn main() {
         "find" => find(&flags),
         "add" => add(&flags),
         "derive" => derive(&flags),
+        "cut" => cut(&flags),
         "verify" => verify(&flags),
         "help" | "--help" | "-h" => {
             println!("{USAGE}");
@@ -77,6 +78,12 @@ nihil-corpus <command> [options]
           --statement <file>
           Record a statement the assistant inferred and the author accepted,
           against the answer that accepted it. Prints the key the book cites.
+
+  cut     --corpus <file> --key <key> --excerpt <file>
+          Stop showing the part of a record that was later shown false or has
+          gone stale, by cutting it as [...]. For a derived statement the
+          excerpt is checked against the statement; for a quotation, against
+          its entry. The recorded words are never edited.
 
   verify  --corpus <file> --archive <file>
           Rebuild every entry from the archive and compare.";
@@ -307,6 +314,7 @@ fn derive(flags: &Flags) -> Result<(), String> {
         time: record.time,
         question: record.question,
         chose,
+        excerpt: String::new(),
     });
     file.derived.sort_by(|a, b| {
         a.time
@@ -314,6 +322,53 @@ fn derive(flags: &Flags) -> Result<(), String> {
             .cmp(&b.time.to_string())
             .then_with(|| a.key.cmp(&b.key))
     });
+
+    corpus::save(&corpus_path, &file)?;
+    println!("{key}");
+    Ok(())
+}
+
+// ----------------------------------------------------------------------- cut
+
+/// Stop showing part of a record without editing it.
+///
+/// A derived statement is the record of what the author accepted, and an
+/// entry is the record of what they said or chose; neither changes. What
+/// changes is what the book shows: an excerpt with the part later shown false,
+/// or gone stale, cut and marked. The same check that admitted the record
+/// admits the cut, so a cut can never hide an edit.
+fn cut(flags: &Flags) -> Result<(), String> {
+    let corpus_path = PathBuf::from(flags.need("corpus")?);
+    let key = flags.need("key")?;
+    let excerpt = std::fs::read_to_string(flags.need("excerpt")?)
+        .map_err(|e| format!("cannot read the excerpt: {e}"))?;
+    let excerpt = excerpt.strip_suffix('\n').unwrap_or(&excerpt).to_string();
+
+    let mut file = corpus::load(&corpus_path)?;
+    if key.starts_with("D-") {
+        let derived = file
+            .derived
+            .iter_mut()
+            .find(|d| d.key == key)
+            .ok_or_else(|| format!("{}: no derived statement {key}", corpus_path.display()))?;
+        check::derived_excerpt(&excerpt, &derived.statement)
+            .map_err(|problem| format!("the excerpt was not written: {problem}"))?;
+        derived.excerpt = excerpt;
+    } else {
+        let (entry, at) = file
+            .entries
+            .iter_mut()
+            .find_map(|entry| {
+                let at = entry.quotes.iter().position(|q| q.key == key)?;
+                Some((entry, at))
+            })
+            .ok_or_else(|| format!("{}: no quotation {key}", corpus_path.display()))?;
+        let mut quote = entry.quotes[at].clone();
+        quote.excerpt = excerpt;
+        check::quotation(entry, &quote)
+            .map_err(|problem| format!("the excerpt was not written: {problem}"))?;
+        entry.quotes[at] = quote;
+    }
 
     corpus::save(&corpus_path, &file)?;
     println!("{key}");
@@ -346,6 +401,7 @@ fn allocate(corpus_path: &Path, pending: &corpus::Corpus) -> Result<String, Stri
         .unwrap_or(Path::new("."));
 
     let mut taken: Vec<String> = check::hexes_in_book(root)?;
+    taken.extend(check::retired_hexes(root)?);
     let collect = |file: &corpus::Corpus, taken: &mut Vec<String>| {
         for entry in &file.entries {
             for quote in &entry.quotes {

@@ -88,6 +88,11 @@ advisory, a CVE requested from MITRE, and an entry in the
 [Changelog](../changelog/index.md). Nihil is meant to be packaged, and
 distribution security trackers key on CVEs rather than on repositories.
 
+The Changelog stays empty until Nihil first runs, and that holds here as it
+does for requirements: a flaw fixed before then is recorded in its advisory and
+its CVE, and its Changelog entry waits. [Retirement](identifiers.md#retirement)
+carries the decision.
+
 **The advisory and the Changelog entry name the reporter,** unless the reporter
 asks not to be named. Credit is most of what this work pays.
 
@@ -96,5 +101,5 @@ asks not to be named. Credit is most of what this work pays.
 Each `C-` identifier above is a promise to somebody outside the project rather
 than something an implementer builds, which is why it carries an identifier of
 its own: a promise that changes should be visible as a promise that changed.
-They are amended through the Changelog exactly as requirements are, and they are
-listed in the [commitment index](../reference/commitments.md).
+One that changes is retired or superseded exactly as a requirement is, and they
+are listed in the [commitment index](../reference/commitments.md).

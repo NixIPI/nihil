@@ -70,6 +70,14 @@ does not already imply, that is a specification gap, not a plan entry.
    asked yet. The `derive` command enforces this by refusing a statement with no
    accepting record; the rule is here so nobody writes one believing it true.
 
+   **A recorded statement is never edited, even when part of it is later shown
+   false.** Cut the false part instead: `nihil-corpus cut` records an excerpt of
+   the statement with that part marked `[...]`, checked against the statement the
+   way a quotation's excerpt is, and the Derived index shows the excerpt with a
+   note that the cut is a correction. The statement stays as the author read it.
+   The same command cuts a quotation whose shown text has gone false or stale,
+   checked against its entry; the entry's words are never touched.
+
 5. **The latest statement governs.** Where a decision was restated later, write
    the book from the later statement. Positions get revised and names get
    settled after the thing they name was first described; an early framing is
@@ -136,7 +144,8 @@ does not already imply, that is a specification gap, not a plan entry.
 9. **Requirement IDs are `N-<area>-<6 hex>`.** The hex is the identity: allocate
    it randomly and check it for uniqueness across the whole book. The area label
    is mutable and decorative — tooling matches on the hex alone. A retired hex is
-   never reused.
+   never reused: retired identifiers are listed in `docs/data/retired.toml`, and
+   the lint and `nihil-corpus` refuse any hex on that list.
 
    **A commitment is `C-<6 hex>`**, with no area label: a promise the project
    makes to somebody outside it rather than something an implementer builds. The
@@ -164,6 +173,13 @@ does not already imply, that is a specification gap, not a plan entry.
 11. **Superseded requirements leave their chapter.** They move to the Changelog
    chapter carrying their ID, their original text, what replaced them, and the
    provenance of the decision that changed them.
+
+   **Until Nihil first runs, this rule is suspended.** A replaced requirement is
+   removed from its chapter rather than superseded, its identifier is listed in
+   `docs/data/retired.toml`, and the Changelog stays empty. The same holds for
+   commitments: a replaced commitment is removed and retired, and a fixed flaw's
+   Changelog entry waits until Nihil runs too. Supersession through the
+   Changelog begins once Nihil runs.
 
 ## The decision corpus
 

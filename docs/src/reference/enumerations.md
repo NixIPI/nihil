@@ -31,6 +31,10 @@ name.
 
 {{#data scopes}}
 
+### Retired identifiers
+
+{{#data retired}}
+
 ## Foundations
 
 ### Unconfined axes
@@ -42,6 +46,14 @@ name.
 ### Ownership values
 
 {{#data ownership-values}}
+
+### Configuration submodules
+
+{{#data submodules}}
+
+### Reserved providers
+
+{{#data reserved-providers}}
 
 ## Isolation
 

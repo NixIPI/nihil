@@ -38,10 +38,25 @@ key every enforcement point reads.
 
 {{#derived D-1bac7b}}
 
-**N-model-f694bd** — A subject's derivation is its compiled policy, and the
-namespace is built from the closure of that path. Because a store artifact
-carries every store path its text names as a reference, the closure of a
-subject's identity is exactly the set of paths its policy declared.
+{{#derived D-fd86cd}}
+
+**N-model-f26149** — A subject's derivation is its compiled policy, and the
+namespace is built from the closure of that path. The derivation takes every
+path its policy declares as an input and names each of them in its output, so
+the closure of a subject's identity is exactly the set of paths its policy
+declared.
+
+Both halves of that condition are needed. Nix records as a reference only an
+input whose path appears in the output: a path the text names without the
+derivation having taken it as an input is not recorded, and neither is an input
+the text never names. A compiled policy can therefore read correctly while its
+closure lacks the program it names, which is why the
+[compiler](../configuration/compiler.md) is required to take each declared path
+as an input rather than write it in as text. The first derived statement above
+was accepted with a clause explaining the closure by a reference scan over
+everything a text names. That is not how Nix behaves, so the clause is cut from
+it wherever the book shows it; the second statement records why, and the
+requirement states the condition that does hold.
 
 Identity and closure are therefore the same path by construction rather than by
 assertion. This closes a hazard that a separate identity would have left open:

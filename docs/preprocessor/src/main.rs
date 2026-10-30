@@ -104,6 +104,10 @@ struct Derivation {
     /// what was actually agreed to.
     #[serde(default)]
     statement: String,
+    /// The part of the statement the book still stands behind, where part of
+    /// it was later shown false. The index shows this in the statement's place.
+    #[serde(default)]
+    excerpt: String,
 }
 
 #[derive(Deserialize)]
@@ -677,12 +681,28 @@ fn derived_listing(sources: &Sources, here: &str) -> String {
             // backticks to it afterwards would change what the record claims
             // they accepted. So its angle brackets are escaped here, as a
             // quotation's are, rather than left to the cell rule.
-            escape(&escape_html(&statement.statement)),
+            shown(statement),
             cited_by(sources, &statement.key, here)
         ));
     }
     out.push('\n');
     out
+}
+
+/// What the index shows of one derived statement.
+///
+/// Where part of a statement was later shown false, the corpus keeps the words
+/// the author accepted and the book stops standing behind the false part: the
+/// excerpt is shown with its cuts marked, and the cell says why they are there,
+/// so a reader never mistakes a correction for a cut made for length.
+fn shown(statement: &Derivation) -> String {
+    if statement.excerpt.is_empty() {
+        return escape(&escape_html(&statement.statement));
+    }
+    format!(
+        "{} *Cut where later shown false; the statement as accepted is kept whole in the corpus.*",
+        escape(&escape_html(&statement.excerpt))
+    )
 }
 
 /// The author's own words, and only those.

@@ -50,8 +50,8 @@ carries the classification, so a commitment names no part of the system.
 Shaped like a corpus key rather than like a requirement, and for the same
 reason: there is one kind of commitment, and `areas` describes parts of Nihil
 rather than promises about the project. Commitments live in
-[Security disclosure](security.md) and are amended through the
-[Changelog](../changelog/index.md) exactly as requirements are.
+[Security disclosure](security.md), and one that changes is retired or
+superseded exactly as a requirement is — [Retirement](#retirement) says which.
 
 ## Options
 
@@ -95,6 +95,50 @@ Matching on six digits therefore stays unambiguous anywhere in the repository �
 in the book, in the corpus, in a commit message, in a grep. This is the whole
 reason the pool is shared, and it is enforced mechanically rather than by care:
 the identifier lint and `nihil-corpus check` both refuse a collision.
+
+## Retirement
+
+{{#quote Q-a0c134}}
+
+**Until Nihil first runs, a replaced requirement is removed rather than
+superseded,** and the [Changelog](../changelog/index.md) stays empty. From then
+on, a superseded requirement moves to the Changelog carrying its identifier, its
+original text, what replaced it and the decision that did.
+
+A specification still being designed is revised faster than a changelog can
+usefully record, and an entry describing a requirement nothing was ever built
+against is history about nothing. Once Nihil runs, a changed requirement is a
+changed behaviour somebody can observe, and recording that is what the
+Changelog is for.
+
+{{#quote O-5028e0}}
+
+**Commitments follow the same rule.** A replaced commitment is removed and
+retired rather than superseded, and a fixed flaw's Changelog entry waits until
+Nihil runs too.
+
+One rule for every identifier is worth more than the exception it forgoes. The
+exception would have been easy to argue — a commitment is made to people who
+exist whether or not Nihil runs — and it would have meant a Changelog that was
+empty for one kind of statement and open for another, with the line between
+them to be argued every time. The cost is the one the option names: a reporter
+credited before Nihil runs is credited in the advisory and nowhere else.
+
+**A removed identifier is listed, and its hex is never allocated again.**
+
+{{#data retired}}
+
+The option quoted with the table opens *As above*: it extends the option offered
+before it, which set out the rule stated at the head of this section — standing
+until Nihil first runs, a replaced requirement removed rather than superseded,
+and the rule recorded here and in `CLAUDE.md`.
+
+The list is what keeps *never reused* true once the book no longer carries an
+identifier. Allocation draws at random from the shared pool, and a hex that
+appears nowhere is a hex the next draw may return; listing it keeps it spent.
+The identifier lint and `nihil-corpus` both refuse a listed hex, so a later
+search for a retired identifier cannot land on something new wearing its
+digits.
 
 ## The indexes
 

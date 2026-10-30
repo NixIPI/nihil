@@ -96,10 +96,15 @@ pub struct Quotation {
 /// One statement the assistant inferred and the author accepted.
 ///
 /// A derived statement is not a quotation: nobody said it, so there is nothing
-/// to excerpt and nothing for the page to show but its provenance. What the
-/// corpus records is the statement as it was put to the author, the answer that
-/// accepted it, and a key the book can cite — so an inference the book rests on
-/// has an identity, can be indexed, and can be superseded like anything else.
+/// for the page to show but its provenance. What the corpus records is the
+/// statement as it was put to the author, the answer that accepted it, and a
+/// key the book can cite — so an inference the book rests on has an identity,
+/// can be indexed, and can be superseded like anything else.
+///
+/// The statement is never edited, even when part of it is later shown false: it
+/// is the record of what the author accepted, and rewriting it would claim
+/// agreement to words nobody saw. The excerpt is how the book stops standing
+/// behind the false part without touching the record.
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Derived {
@@ -117,6 +122,11 @@ pub struct Derived {
     /// The option the author picked to accept it, where they picked one.
     #[serde(default)]
     pub chose: String,
+    /// The part of the statement the book still stands behind, where part of
+    /// it was later shown false, with every cut marked `[...]`. Empty for a
+    /// statement that stands whole.
+    #[serde(default)]
+    pub excerpt: String,
 }
 
 /// One conversation's record: what its author said, and what they accepted.
@@ -230,6 +240,9 @@ fn render(corpus: &Corpus) -> String {
         let _ = writeln!(out, "time = {}", derived.time);
         let _ = writeln!(out, "question = {}", string(&derived.question));
         let _ = writeln!(out, "chose = {}", string(&derived.chose));
+        if !derived.excerpt.is_empty() {
+            let _ = writeln!(out, "excerpt = {}", string(&derived.excerpt));
+        }
     }
     out
 }

@@ -10,9 +10,11 @@ A commitment is `C-<6 hex>` and carries no area label: unlike a requirement, it
 is not something an implementer builds, so there is no part of the system to
 name.
 
-Commitments are amended through the [Changelog](../changelog/index.md) exactly as
-requirements are. That is most of why they carry identifiers at all — a promise
-that changes should be visible as a promise that changed.
+A commitment that changes is handled exactly as a requirement is: removed and
+[retired](../method/identifiers.md#retirement) until Nihil first runs, and
+amended through the [Changelog](../changelog/index.md) from then on. That is
+most of why they carry identifiers at all — a promise that changes should be
+visible as a promise that changed.
 
 This page is generated from the chapters themselves.
 

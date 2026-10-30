@@ -23,7 +23,7 @@ scopes_file="docs/data/scopes.toml"
 valid="$(grep -E '^scope = ' "$scopes_file" | sed -E 's/^scope = "(.*)"$/\1/')"
 
 known() {
-    printf '%s\n' "$valid" | grep -qx -- "$1"
+    grep -qx -- "$1" <<< "$valid"
 }
 
 range="${1:-HEAD~1..HEAD}"

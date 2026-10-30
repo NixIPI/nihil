@@ -1,0 +1,795 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Jaxxen
+
+# Decisions this book quotes, extracted from one conversation.
+# Written by `nihil-corpus`; every entry is reproduced from the archive.
+
+[[entry]]
+time = 2026-09-19T03:20:43.911Z
+question = 'Policy tiers (default, group, user) collapse at build time so Nihil never touches NSS. Off NixOS there is no `config.users.users` to read group membership from, and root-authored and provider-authored policy still have to be as granular. Where does tier merge happen?'
+chosen = []
+text = 'Given Nix is already a dependency, could the compiler simply run Nix assertions, and the NixOS module import those same assertions? Off NixOS the asserter would be ran with `--impure` like any other Nix flake that reads something not declared by Nix. On NixOS, since the asserter is imported into the module, `--impure` can be omitted since it can read `config.users.users`.'
+fix = []
+
+[[entry.option]]
+label = 'Compiler merges tiered interchange'
+description = 'The interchange format carries the three tiers, and one nihil-policy compiler merges, validates, and emits one derivation per subject plus the lock. The NixOS module, NixIPI and a Terraform provider are all front-ends that emit tiered interchange and invoke it, so a hand-written tiered file gets exactly the semantics the module gets. Identical merge and identical errors on every platform — and NixOS gives up eval-time assertions for policy, so a mistake reads as a build-log failure rather than a module assertion.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Compiler merges, plus Nix-side assertions'
+description = 'The compiler is authoritative as above, and the NixOS module additionally implements cheap checks in Nix so obvious mistakes fail at eval with module-quality messages. Best errors on the NixOS side and identical semantics everywhere else — and two validators that can disagree about an edge case, which is the drift a single compiler exists to prevent.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Flat interchange; each front-end tiers itself'
+description = 'Tiers are an authoring convenience each front-end implements in its own language — Nix, HCL, or by hand — and the compiler receives fully resolved per-subject policy, validating and emitting only. Tiering is then idiomatic wherever you author it, and Terraform can express it the Terraform way — and every front-end implements merge, merge is security semantics, and the drift between implementations is invisible until it matters.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Compiler merges, and publishes merge as a library'
+description = 'The compiler owns merge as in the first option, and the same merge is exposed as a linkable library so a front-end can resolve and preview a result before invoking the compiler. NixIPI gets home-manager-quality feedback without reimplementing anything — and a library with external callers is a second public API to version alongside the interchange schema.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-f908b6'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = 'Given Nix is already a dependency, could the compiler simply run Nix assertions, and the NixOS module import those same assertions? [...]'
+
+[[entry]]
+time = 2026-09-25T15:43:47.593Z
+question = 'Off NixOS there is no config.users.users, and /etc/group is incomplete wherever NSS is backed by LDAP or SSSD. Where does the group tier learn who is in a group?'
+chosen = ['Declared in the interchange']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Declared in the interchange'
+description = 'Membership is part of the interchange. The NixOS module fills it from config.users.users automatically; other front-ends state it. Neither Nihil nor its compiler resolves a group on any platform, and directory-backed machines are correct as long as their front-end is — and off NixOS the list is something a person or a provider maintains, and a stale one grants or withholds without any error.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Read from /etc/group at compile'
+description = 'The compile reads /etc/group impurely. Nothing to maintain on an ordinary machine — and on a directory-backed one a group tier resolves against a partial list, silently.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Resolved through NSS by the compile step'
+description = 'The compile step resolves membership through NSS and passes it into evaluation, since Nix cannot call NSS itself. Correct for LDAP and SSSD at the moment of compile, and still not Nihil touching NSS at runtime — and membership is frozen until the next compile, the compile needs the directory reachable, and it needs a shipped command to do the resolving.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-d5c196'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Declared in the interchange
+
+Membership is part of the interchange. The NixOS module fills it from config.users.users automatically; other front-ends state it. Neither Nihil nor its compiler resolves a group on any platform, and directory-backed machines are correct as long as their front-end is — and off NixOS the list is something a person or a provider maintains, and a stale one grants or withholds without any error.'''
+
+[[entry]]
+time = 2026-09-25T15:43:47.593Z
+question = 'Off NixOS, who runs the compile, given the subject derivations have to exist before anything can launch?'
+chosen = ['An explicit compile step']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'An explicit compile step'
+description = "Whoever writes policy runs the compile — root by hand, or a provider's apply step — which realises the subject derivations and installs the lock. Nihil reads only the lock and never builds, so an error is met by the person who caused it at the moment they cause it — and hand-edited policy has a step to remember before it takes effect."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Nihil compiles at session start when stale'
+description = 'Nihil compares the lock against the policy source at startup and invokes the compile itself when the source has changed. Editing policy feels like editing a configuration file — and the session then depends on a Nix build succeeding at login, and a policy error arrives at the greeter, the worst place to meet one.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'A root-owned watcher compiles on write'
+description = 'A service watches the policy source and recompiles when it changes, so the lock is fresh before anybody logs in. No step to remember and no build at login — and it is a privileged daemon whose job is to run builds, which this design has so far refused to ship.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-f40ca1'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+An explicit compile step
+
+Whoever writes policy runs the compile — root by hand, or a provider's apply step — which realises the subject derivations and installs the lock. Nihil reads only the lock and never builds, so an error is met by the person who caused it at the moment they cause it — and hand-edited policy has a step to remember before it takes effect.'''
+
+[[entry]]
+time = 2026-09-25T15:43:47.593Z
+question = 'The flake reasoning found that merge fits the module system, that the subject artifact must be minted by Nix, and that installing the lock is activation, which no flake can do, so some wrapper exists regardless. What is the compiler?'
+chosen = ['Flake, driven by a shipped command']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Flake, driven by a shipped command'
+description = 'The flake carries everything semantic: modules evaluated with lib.evalModules hold the tier merge and every assertion, and its outputs are one derivation per subject plus the lock. The NixOS module imports the same modules. A small nihil-policy command owns only what a flake cannot: invoking Nix with the right flags, rendering assertion failures legibly, and installing the lock. Semantics live in exactly one place — and merge is tested by evaluating fixtures rather than in a unit-test framework, and the command is a second artifact to version even though it decides nothing.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Flake only, install documented'
+description = "As above, with no shipped command: off NixOS the documented procedure is nix build followed by placing the lock and its store symlink. One artifact and nothing else to ship — and a multi-step root procedure in documentation is what gets copied wrong, and assertion failures arrive inside Nix's evaluation trace."
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Assertions in the flake, merge in a binary'
+description = 'The flake validates and mints artifacts; merge is ordinary Rust with its own tests and its own messages. Merge gets a real test framework — and the module then asserts against unmerged input, so the two-groups-disagree check drops back to build time on NixOS, which is most of what importing the asserter was for.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-77ba97'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Flake, driven by a shipped command
+
+The flake carries everything semantic: modules evaluated with lib.evalModules hold the tier merge and every assertion, and its outputs are one derivation per subject plus the lock. The NixOS module imports the same modules. A small nihil-policy command owns only what a flake cannot: invoking Nix with the right flags, rendering assertion failures legibly, and installing the lock. Semantics live in exactly one place — and merge is tested by evaluating fixtures rather than in a unit-test framework, and the command is a second artifact to version even though it decides nothing.'''
+
+[[entry]]
+time = 2026-09-25T16:10:24.132Z
+question = "N-model-f694bd's own text says a store artifact references every path its text names, which was shown false: only paths that were inputs to its derivation. Its normative claim, that the namespace is built from the closure of the subject path, survives. How is it repaired?"
+chosen = []
+text = 'No changelog update because Nihil is not yet executable. We are still technically in the design phase, even if on the tail-end. Still, remove f694bd and replace it with N-whatever with the new requirement.'
+fix = []
+
+[[entry.option]]
+label = 'Supersede with a corrected requirement'
+description = "A new identifier carries the corrected text, and N-model-f694bd moves to the Changelog with its original wording, what replaced it, and why. The compiler chapter gains the requirement the correction implies: a subject's artifact is a derivation whose inputs are exactly the paths its policy declared. The record shows the book was wrong and when — and a requirement whose normative content did not change gets a new identity anyway."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Amend in place, keep the identifier'
+description = 'The false sentence is replaced under the same identifier, and a Changelog entry records the correction. Nothing citing N-model-f694bd has to change, since what it requires did not — and the words behind a stable identifier change, which is the one thing identifiers exist to prevent.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-a0c134'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = 'No changelog update because Nihil is not yet executable. We are still technically in the design phase, even if on the tail-end. [...]'
+
+[[entry]]
+time = 2026-09-25T16:10:24.132Z
+question = 'Revised with what the search found: what does the interchange name a program by?'
+chosen = ['Locked flake references']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Locked flake references'
+description = 'Each program is named by a flake reference locked in the interchange, and the compiler evaluates it purely. For a flake in Git — github:, gitlab:, git+https: — a commit revision is the whole lock, verified to evaluate purely with no narHash, so a Terraform configuration needs only a string, or a forge data source to resolve a branch. A flake served as a tarball needs a narHash, which only Nix computes, so a front-end naming one needs Nix at authoring time — and every program must come from a flake, and a compile fetches whatever it names that the store lacks.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Store paths, restored under --impure'
+description = 'Each program is named by its store path, and the compiler restores context with builtins.storePath. Any front-end can emit it, since a path is only a string — and every off-NixOS compile is impure, and a program that is neither in the store nor in a binary cache cannot be built from a bare path.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Either, per program'
+description = 'The schema accepts a locked flake reference or a store path for each program; the compile is pure when every program in a document is a flake reference and impure otherwise. Each front-end names programs the way it naturally can — and purity becomes a property of a particular document rather than of the system, with two naming forms to validate.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-4c330b'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Locked flake references
+
+Each program is named by a flake reference locked in the interchange, and the compiler evaluates it purely. For a flake in Git — github:, gitlab:, git+https: — a commit revision is the whole lock, verified to evaluate purely with no narHash, so a Terraform configuration needs only a string, or a forge data source to resolve a branch. A flake served as a tarball needs a narHash, which only Nix computes, so a front-end naming one needs Nix at authoring time — and every program must come from a flake, and a compile fetches whatever it names that the store lacks.'''
+
+[[entry]]
+time = 2026-09-25T17:16:26.423Z
+question = "Given that a corpus of interchange documents tests the compiler rather than any front-end, and that the fixtures exist anyway as the compiler's own tests, what is published as the contract?"
+chosen = ['Schema and flake; fixtures stay tests']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Schema and flake; fixtures stay tests'
+description = 'The contract is the versioned JSON Schema and the compiler flake. The fixtures merge is tested against live in the repository as tests traced to requirement identifiers, readable by anyone and promising nothing. Nothing is versioned that was not already — and a front-end author learning from those fixtures has no guarantee they will stay put.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Publish the fixtures as a versioned corpus'
+description = "The same fixtures are promoted into the contract and versioned with the schema, so a fixture change is a breaking change. Front-end authors get stable, worked examples of what documents compile to — and the compiler's test data acquires compatibility obligations, which makes improving the tests a release event."
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-5db887'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Schema and flake; fixtures stay tests
+
+The contract is the versioned JSON Schema and the compiler flake. The fixtures merge is tested against live in the repository as tests traced to requirement identifiers, readable by anyone and promising nothing. Nothing is versioned that was not already — and a front-end author learning from those fixtures has no guarantee they will stay put.'''
+
+[[entry]]
+time = 2026-09-25T17:16:26.423Z
+question = 'Should the shipped command be able to validate a document without building it?'
+chosen = ['Yes, a check that builds nothing']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Yes, a check that builds nothing'
+description = "The command evaluates the schema, the merge and every assertion without realising a single derivation, so a front-end author or a CI job gets the compiler's verdict without fetching or building any program. It maps onto Terraform's plan and apply: plan checks, apply compiles — and it is only safe as the same evaluation stopped early, never a separate validator, and it cannot run the closure check, which needs the build."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'No, the compile is the check'
+description = 'One path through the compiler, and nothing that can pass a document the compile would refuse — and validating a document means realising every program it names, which can mean building one.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-4b9d1e'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Yes, a check that builds nothing
+
+The command evaluates the schema, the merge and every assertion without realising a single derivation, so a front-end author or a CI job gets the compiler's verdict without fetching or building any program. It maps onto Terraform's plan and apply: plan checks, apply compiles — and it is only safe as the same evaluation stopped early, never a separate validator, and it cannot run the closure check, which needs the build.'''
+
+[[entry]]
+time = 2026-09-25T17:16:26.423Z
+question = 'You removed N-model-f694bd without a Changelog entry because Nihil is not yet executable. CLAUDE.md rule 11 currently has no design-phase exception. Is this a standing rule?'
+chosen = ['Standing rule, retired identifiers still listed']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Standing rule until Nihil first runs'
+description = 'Until Nihil first runs, a replaced requirement is removed rather than superseded and the Changelog stays empty; CLAUDE.md and the Method chapter record the rule and the milestone that ends it. Design-phase revision leaves no clutter — and a removed identifier then has no record outside git history, so nothing but the odds of a random draw keeps its hex from being reused.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Standing rule, retired identifiers still listed'
+description = 'As above, plus every removed identifier is listed in the data layer so the lint refuses to allocate it again. A clean book and an enforceable never-reuse rule — and a list of identifiers that mean nothing, kept only so nothing reuses them.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'This case only'
+description = 'f694bd was a factual error in its reasoning rather than a changed decision, so it is removed; a requirement replaced because a decision changed still goes to the Changelog as rule 11 says. The rule stays as written — and the next design-phase revision raises the same question again, with a line between error and change to draw each time.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-c27f52'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Standing rule, retired identifiers still listed
+
+As above, plus every removed identifier is listed in the data layer so the lint refuses to allocate it again. A clean book and an enforceable never-reuse rule — and a list of identifiers that mean nothing, kept only so nothing reuses them.'''
+
+[[entry]]
+time = 2026-09-25T17:52:13.877Z
+question = 'With content addressing unsupported in Lix, daemon-gated upstream and still changing, which builder mints the subject artifact?'
+chosen = []
+text = '''
+Just the regular Nix builder, no extra fancy stuff. It should do everything we need it to.
+
+Reason about if there's any real reason not to go with that.
+
+And I don't think we need to pull Lix into consideration.
+
+We'll adopt content-addressed derivation once it becomes more stable like flakes and nix-command.'''
+fix = []
+
+[[entry.option]]
+label = 'The sandbox shell, no nixpkgs'
+description = "The subject derivation's builder is /bin/sh, the shell Nix configures for its sandbox, writing the compiled policy with shell builtins only. Verified to depend on nothing but the programs it names, to build under upstream Nix and to evaluate under Lix, so a subject's path moves only when its policy or one of its programs changes — and it leans on a shell provided by Nix's configuration rather than declared in the store, an unusual idiom that needs explaining wherever it appears."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'A pinned builder of its own'
+description = "The compiler flake takes a static shell as a separate input, bumped only deliberately, so the builder is declared in the store and a subject's path moves only when that input is bumped. Declared and reproducible — and a builder bump is a flag day that repoints every subject at once."
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = "writeText from the compiler's nixpkgs"
+description = 'The conventional builder; its derivation also depends on bash, stdenv and two builder scripts, verified. Idiomatic and unremarkable to any Nix reader — and every compiler update repoints every subject and creates a generation of each, with no change to any program or policy.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Content-addressed derivation'
+description = "The path is determined by the output's content and references, with no dependency on how it was built. Correct by construction — and it is refused outright by Lix, needs a daemon-level opt-in on every upstream machine that compiles, and rests on a design whose stabilisation still has correctness bugs open."
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-54b224'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = 'Just the regular Nix builder, no extra fancy stuff. It should do everything we need it to. [...]'
+
+[[entry.quote]]
+key = 'Q-c6f26b'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = "[...] We'll adopt content-addressed derivation once it becomes more stable like flakes and nix-command."
+
+[[entry]]
+time = 2026-09-26T02:24:05.606Z
+question = ""
+chosen = []
+text = "D-1bac7b's statement should have either a [...] or some indicator showing that only part is true, otherwise it's just false documentation."
+option = []
+fix = []
+
+[[entry.quote]]
+key = 'Q-e92e90'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = "D-1bac7b's statement should have either a [...] or some indicator showing that only part is true, otherwise it's just false documentation."
+
+[[entry]]
+time = 2026-09-26T02:56:24.327Z
+question = 'Five cited records display text that is now false or stale: D-6c6d18, O-3ec35a, O-dbd02e, O-83c864 and O-db7e35. How are they handled?'
+chosen = ['Cut them as D-1bac7b was']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Cut them as D-1bac7b was'
+description = 'nihil-corpus cut extends to quotations, and each record shows an excerpt with the dead part marked [...], checked against the recorded text; derived excerpts keep the index note saying the cut is a correction. The words recorded never change — and a cut in an option quote looks exactly like a cut for length, since only the Derived index carries the note.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Cut, and mark corrections everywhere'
+description = 'As above, and every excerpt cut for correction rather than length carries a visible indicator wherever it renders, quotes included, so a reader always knows which cuts are corrections. Nothing is ambiguous — and it is a second kind of cut mark to define, render and check.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Leave them, let the prose correct'
+description = 'Records display as recorded, and the surrounding prose says what changed, as trust classes already does for subjects. The quote stays whole as evidence of what was chosen — and the index pages show the stale text with no prose beside it.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-35494c'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Cut them as D-1bac7b was
+
+nihil-corpus cut extends to quotations, and each record shows an excerpt with the dead part marked [...], checked against the recorded text; derived excerpts keep the index note saying the cut is a correction. The words recorded never change — and a cut in an option quote looks exactly like a cut for length, since only the Derived index carries the note.'''
+
+[[entry]]
+time = 2026-09-26T02:56:24.327Z
+question = 'Off NixOS the compile is pure, so it cannot see the host: kernel version for the Landlock ABI, cgroup delegation, hidepid, pasta, greetd and the rest of the prerequisites. What checks them there?'
+chosen = ['Nihil checks them at startup']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Nihil checks them at startup'
+description = 'On NixOS the module still asserts them at build time; everywhere else Nihil checks each prerequisite when the session starts and refuses with the condition named. Every platform is checked, the compile stays pure — and off NixOS a missing prerequisite is met at login rather than when policy is written.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'The command checks them beside the compile'
+description = 'nihil-policy runs a host check as a separate step alongside the pure compile, so problems surface when policy is written, and Nihil also checks at startup in case the host changed since. Earliest possible error — and two places that check the same conditions.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Declared in the interchange'
+description = "The front-end states the host's kernel version and features, as it states group membership, and the compile asserts against the declaration. Fully pure and one checker — and a declaration about the host can simply be wrong, which is the thing a prerequisite check exists to catch."
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-aa773d'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Nihil checks them at startup
+
+[...] Nihil checks each prerequisite when the session starts and refuses with the condition named. Every platform is checked, the compile stays pure — and off NixOS a missing prerequisite is met at login rather than when policy is written.'''
+
+[[entry]]
+time = 2026-09-26T02:56:24.327Z
+question = 'The policy compiler validates policy from every producer. Root can also own lock and greeter, the other authority submodules. Are those compiled and validated too?'
+chosen = ['Compiler validates every authority submodule']
+text = '''
+#1.
+
+Policy on authority is still policy, just a tier higher. I don't think a rename is warranted.'''
+fix = []
+
+[[entry.option]]
+label = 'Compiler validates every authority submodule'
+description = "lock and greeter go through the same compiler and the same explicit step as policy, so nothing an authority submodule holds reaches Nihil unvalidated, and 'Not build-validated' disappears from the ownership table — and the compiler's scope grows from policy to authority configuration, which its name no longer describes."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Policy only; the rest checked when read'
+description = 'The compiler stays a policy compiler. lock and greeter written by root are validated by Nihil at startup, and a malformed one refuses the session as missing-config already specifies — and an error in them is met at the greeter rather than when it is written.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-24a280'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Compiler validates every authority submodule
+
+lock and greeter go through the same compiler and the same explicit step as policy, so nothing an authority submodule holds reaches Nihil unvalidated, and 'Not build-validated' disappears from the ownership table — and the compiler's scope grows from policy to authority configuration, which its name no longer describes.'''
+
+[[entry.quote]]
+key = 'Q-cbdf76'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = "[...] Policy on authority is still policy, just a tier higher. I don't think a rename is warranted."
+
+[[entry]]
+time = 2026-09-26T02:56:24.327Z
+question = 'Until Nihil first runs, replaced requirements are removed and the Changelog stays empty. Commitments are promises to people outside the project, and one of them puts a Changelog entry on every fixed flaw. Do commitments follow the design-phase rule?'
+chosen = ['Yes, same rule for both']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'No, commitments keep the Changelog'
+description = 'The design-phase rule covers requirements only. A changed commitment and a fixed flaw are recorded in the Changelog from now on, because the people they are made to exist already, whether or not Nihil runs — and the Changelog is no longer strictly empty before v1.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Yes, same rule for both'
+description = "Commitments are removed and retired rather than superseded until Nihil first runs, and a fixed flaw's Changelog entry waits until then too. One rule for every identifier — and a reporter credited before Nihil runs is credited nowhere but the advisory."
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-5028e0'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Yes, same rule for both
+
+Commitments are removed and retired rather than superseded until Nihil first runs, and a fixed flaw's Changelog entry waits until then too. One rule for every identifier — and a reporter credited before Nihil runs is credited nowhere but the advisory.'''
+
+[[entry]]
+time = 2026-10-01T04:00:37.191Z
+question = ""
+chosen = []
+text = '$terraform should also be a reserved provider'
+option = []
+fix = []
+
+[[entry.quote]]
+key = 'Q-629c88'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = '$terraform should also be a reserved provider'
+
+[[entry]]
+time = 2026-10-01T04:10:34.457Z
+question = ""
+chosen = []
+text = '$terraform, $opentofu, $tofu, and $tf should all resolve to the same thing'
+option = []
+fix = []
+
+[[entry.quote]]
+key = 'Q-c65689'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = '$terraform, $opentofu, $tofu, and $tf should all resolve to the same thing'
+
+[[entry]]
+time = 2026-10-01T05:10:25.977Z
+question = ""
+chosen = []
+text = '''
+> One gap this exposed, older than this part and noted in PLAN.md: a reserved name is refused by a build error. A hand-written /etc/nihil/ownership.conf off NixOS never meets a build, and nothing yet says what Nihil does when it reads $terraform there.
+
+Hand-written raw configuration is the case we aren't optimizing for. `nix flake check`, `nix build`, `tofu validate`, and `tofu plan` will tell you if your config is bad. There's no mechanism to check that if you're bypassing the builder entirely; because, for security reasons, Nihil doesn't test the config you gave it.'''
+option = []
+fix = []
+
+[[entry.quote]]
+key = 'Q-a5a365'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = "[...] Hand-written raw configuration is the case we aren't optimizing for. `nix flake check`, `nix build`, `tofu validate`, and `tofu plan` will tell you if your config is bad. There's no mechanism to check that if you're bypassing the builder entirely; because, for security reasons, Nihil doesn't test the config you gave it."
+
+[[entry]]
+time = 2026-10-01T05:51:04.467Z
+question = "Nihil does not repeat a builder's checks. It reads what it is given: a file it cannot parse is malformed and handled by its trust class, and off NixOS it still checks the host's own prerequisites at session start, because those are facts about the machine rather than about the configuration. Everything a builder asserts about a configuration, such as reserved names, illegal owners and conflicting tiers, is asserted only there, so a configuration written past its builder is checked by nothing. Is that the rule?"
+chosen = []
+text = 'confirmed; and off nixos, nihil also has to check the kernel version (`uname -r`)'
+fix = []
+
+[[entry.option]]
+label = 'Confirmed'
+description = 'Record it as stated. Parsing and the host prerequisite checks stand, and nothing a builder asserts is asserted again by Nihil.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Confirmed, minus the Landlock comparison'
+description = "As stated, except that Nihil's startup checks cover only conditions of the host alone. Comparing the kernel's Landlock ABI against the declared net and ipc values reads the configuration, so off NixOS it is left to the builder too — and a hand-written policy the kernel cannot enforce then starts, with the grant silently unenforced."
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-1cbe62'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = '[...] off nixos, nihil also has to check the kernel version (`uname -r`)'
+
+[[entry]]
+time = 2026-10-01T05:51:04.467Z
+question = 'Which security reason should the book give for Nihil not testing the configuration it is given?'
+chosen = []
+text = 'We could absolutely have Nihil run the same flake-based validation at startup, but that would significantly impact the startup time and Nihil would be invoking code before a user even authenticates.'
+fix = []
+
+[[entry.option]]
+label = 'One implementation, and none in the compositor'
+description = 'The rules exist once, in the builder. A validator inside Nihil would be a second implementation able to disagree with the first, running in the one process whose compromise is a compromise of everything — and it leaves a root who bypasses the builder with no net at all.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Nihil must not vouch for a configuration'
+description = "A check inside Nihil would invite trusting whatever passes it. The builder's refusal is the only verdict; Nihil enforces what it was given and never certifies it — and the same absence of a net applies."
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Both'
+description = 'The two reasons together: one implementation kept out of the compositor, and no second verdict for anything to lean on — at the price of a longer rationale for what is a single short rule.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-7f797c'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = 'We could absolutely have Nihil run the same flake-based validation at startup, but that would significantly impact the startup time and Nihil would be invoking code before a user even authenticates.'
+
+[[entry]]
+time = 2026-10-01T05:55:21.275Z
+question = ""
+chosen = []
+text = 'Off NixOS, Nihil would *have* to probe the kernel features to prevent itself from running insecurely.'
+option = []
+fix = []
+
+[[entry.quote]]
+key = 'Q-fee614'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = 'Off NixOS, Nihil would *have* to probe the kernel features to prevent itself from running insecurely.'
+
+[[entry]]
+time = 2026-10-01T05:56:20.373Z
+question = ""
+chosen = []
+text = 'These checks must be ran *after* PAM gives the OK.'
+option = []
+fix = []
+
+[[entry.quote]]
+key = 'Q-f86338'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = 'These checks must be ran *after* PAM gives the OK.'
+
+[[entry]]
+time = 2026-10-01T06:47:30.013Z
+question = ""
+chosen = []
+text = "in Q-2c4801, \"[…] [services.desktopManager].nihil.* only defines what each config module is authorized to be configured by\" is not entirely accurate. the nixos module would still provide options to configure each submodule, and `configuredBy` tells Nix whether submodule policy assertions apply or not (in addition to setting the authorized writers of the config files)."
+option = []
+fix = []
+
+[[entry.quote]]
+key = 'Q-d63510'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = '[...] the nixos module would still provide options to configure each submodule, and `configuredBy` tells Nix whether submodule policy assertions apply or not (in addition to setting the authorized writers of the config files).'
+
+[[entry]]
+time = 2026-10-01T06:53:28.632Z
+question = "Nihil's host checks after PAM are specified for every platform other than NixOS, where the module asserts prerequisites at build time. But a prerequisite that depends on policy, such as the Landlock ABI against the declared net and ipc values, cannot be asserted by the module when policy is not $system-owned. Where do Nihil's own host checks run?"
+chosen = []
+text = "#1, *iff these things can be checked in a nix build*, which i'm uncertain on. a config that points to an arbitrary kernel can't test it without the kernel running."
+fix = []
+
+[[entry.option]]
+label = 'Wherever the build did not assert them'
+description = "Nihil checks the host itself whenever the policy it is starting was not compiled by the NixOS module; a $system-owned session relies on the build. Consistent with Nihil not repeating a builder's checks — and Nihil has to know which case it is in, which is one more thing the lock must record."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Always, on every platform'
+description = "Nihil probes after PAM at every login, whoever compiled the policy. One code path, a few syscalls, and it also catches a host that changed since the build — and on a $system-owned machine it repeats what the build already asserted, which the rule against repeating a builder's checks was written to avoid."
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Only off NixOS, as written'
+description = 'Nothing changes. Simple to state — and on a NixOS machine with root-owned or provider-owned policy, the prerequisites that depend on policy are checked by nobody.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-4356f2'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = "[...] a config that points to an arbitrary kernel can't test it without the kernel running."
+
+[[entry]]
+time = 2026-10-01T07:01:26.632Z
+question = ""
+chosen = []
+text = '''
+Two things:
+
+`$system` is the default for all `configuredBy` on NixOS
+
+My last response regarding `#2 because the build doesn't [...]`  should be taken with the note that the build shouldn't try to check the kernel features because it won't surface much—they should be left to the after-login checks that are already mandatory and minimal.'''
+option = []
+fix = []
+
+[[entry.quote]]
+key = 'Q-c03fd9'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = '[...] `$system` is the default for all `configuredBy` on NixOS [...]'
+
+[[entry.quote]]
+key = 'Q-e77f5b'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = "[...] the build shouldn't try to check the kernel features because it won't surface much—they should be left to the after-login checks that are already mandatory and minimal."
+
+[[entry]]
+time = 2026-10-01T07:09:12.593Z
+question = ""
+chosen = []
+text = '''
+your prereq check table differs from what i was actually thinking
+
+if a build, with absolute certainty, *can* determine something, then it should—*not* Nihil after login
+
+users.users as one example. a regular users.users that just declares entire users outright is able to be read from. a users.users that tells the os to get user information from ldap is not able to be read from. kernel likely follows a similar case (plain version declared along with sysctls in the same nix file vs an arbitrary kernel from some path or tarball)'''
+option = []
+fix = []
+
+[[entry.quote]]
+key = 'Q-9f1c11'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = '''
+[...] if a build, with absolute certainty, *can* determine something, then it should—*not* Nihil after login
+
+users.users as one example. a regular users.users that just declares entire users outright is able to be read from. a users.users that tells the os to get user information from ldap is not able to be read from. [...]'''
+
+[[entry]]
+time = 2026-10-01T07:12:11.028Z
+question = "A build can read a plainly declared kernel's version and nothing else about it: the kernel's configuration is invisible to evaluation even for a kernel nixpkgs builds, and nixos-rebuild switch leaves the previously booted kernel running. By your criterion, where does the kernel fall?"
+chosen = ['Never certain, always probed after login']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Never certain, always probed after login'
+description = 'The kernel is the one part of a system that switch does not replace, and its configuration is invisible to a build, so no build is certain of it. Nihil probes kernel features and version after every login, and the build asserts nothing about the kernel — and a kernel plainly too old is found at login rather than at build.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Version at build, with an identity check'
+description = 'Where the kernel is plainly declared, the build asserts what its version alone settles, which is cgroup.kill, and records which kernel it saw. After login Nihil confirms the running kernel is that one and probes only the features a version cannot settle; if it is a different kernel, Nihil probes everything. An obviously old kernel fails at build — and it buys one row of the table at the price of a kernel identity in the lock and a comparison at login.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Version at build, trusted'
+description = 'The build asserts by declared version and Nihil does not look again; features a version cannot settle are probed after login. Simplest split — and a switch without a reboot can start a session on a kernel the assertion never saw.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-681c49'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Never certain, always probed after login
+
+The kernel is the one part of a system that switch does not replace, and its configuration is invisible to a build, so no build is certain of it. Nihil probes kernel features and version after every login, and the build asserts nothing about the kernel — and a kernel plainly too old is found at login rather than at build.'''
+
+[[derived]]
+key = 'D-6c6d18'
+confidence = 'confirmed'
+statement = "If programs are named by locked flake references, the off-NixOS compile needs no --impure: the shipped command stages the hand-written policy into the store as a locked input, membership is declared in the interchange, and so every input to evaluation is locked and each subject's store path is provably a function of the interchange."
+time = 2026-09-25T16:10:24.132Z
+question = "If programs are named by locked flake references, the off-NixOS compile needs no --impure: the shipped command stages the hand-written policy into the store as a locked input, membership is declared in the interchange, and so every input to evaluation is locked and each subject's store path is provably a function of the interchange. Is that right?"
+chose = 'Confirmed'
+excerpt = 'If programs are named by locked flake references, the off-NixOS compile needs no --impure: the shipped command stages the hand-written policy into the store as a locked input, membership is declared in the interchange, and so every input to evaluation is locked [...]'
+
+[[derived]]
+key = 'D-fd86cd'
+confidence = 'confirmed'
+statement = "N-model-f694bd's own text says a store artifact references every path its text names, which was shown false: only paths that were inputs to its derivation. Its normative claim, that the namespace is built from the closure of the subject path, survives."
+time = 2026-09-25T16:10:24.132Z
+question = "N-model-f694bd's own text says a store artifact references every path its text names, which was shown false: only paths that were inputs to its derivation. Its normative claim, that the namespace is built from the closure of the subject path, survives. How is it repaired?"
+chose = ""
+
+[[derived]]
+key = 'D-d84a83'
+confidence = 'confirmed'
+statement = "The regular builder stands: a subject's artifact is built with nixpkgs' writeText, using the system's nixpkgs on NixOS and the compiler flake's pinned nixpkgs elsewhere. The builder is an input but is not referenced, so the namespace holds only what policy declared. A subject's path is a function of its interchange and the compiler that compiled it, and a compiler update that changes bash or stdenv repoints every subject exactly as a policy edit would."
+time = 2026-09-25T17:55:00.908Z
+question = "The regular builder stands: a subject's artifact is built with nixpkgs' writeText, using the system's nixpkgs on NixOS and the compiler flake's pinned nixpkgs elsewhere. The builder is an input but is not referenced, so the namespace holds only what policy declared. A subject's path is a function of its interchange and the compiler that compiled it, and a compiler update that changes bash or stdenv repoints every subject exactly as a policy edit would. Is that the rule?"
+chose = 'Confirmed'
+excerpt = "The regular builder stands: a subject's artifact is built with nixpkgs' writeText [...] The builder is an input but is not referenced, so the namespace holds only what policy declared. A subject's path is a function of its interchange and the compiler that compiled it [...]"
+
+[[derived]]
+key = 'D-adda0f'
+confidence = 'confirmed'
+statement = "Nihil does not repeat a builder's checks. It reads what it is given: a file it cannot parse is malformed and handled by its trust class, and off NixOS it still checks the host's own prerequisites at session start, because those are facts about the machine rather than about the configuration. Everything a builder asserts about a configuration, such as reserved names, illegal owners and conflicting tiers, is asserted only there, so a configuration written past its builder is checked by nothing."
+time = 2026-10-01T05:51:04.467Z
+question = "Nihil does not repeat a builder's checks. It reads what it is given: a file it cannot parse is malformed and handled by its trust class, and off NixOS it still checks the host's own prerequisites at session start, because those are facts about the machine rather than about the configuration. Everything a builder asserts about a configuration, such as reserved names, illegal owners and conflicting tiers, is asserted only there, so a configuration written past its builder is checked by nothing. Is that the rule?"
+chose = 'confirmed'
+
+[[derived]]
+key = 'D-0af32f'
+confidence = 'confirmed'
+statement = "The line that matters is ownership rather than platform. Where a submodule's configuredBy is $system, the NixOS module provides its options, applies its assertions and compiles it in the system build. Under any other owner, on NixOS as much as off it, the module does none of that, and the owner's own compile step asserts and compiles it."
+time = 2026-10-01T06:53:28.632Z
+question = "The line that matters is ownership rather than platform. Where a submodule's configuredBy is $system, the NixOS module provides its options, applies its assertions and compiles it in the system build. Under any other owner, on NixOS as much as off it, the module does none of that, and the owner's own compile step asserts and compiles it. Is that right?"
+chose = 'Confirmed'
+
+[[derived]]
+key = 'D-a5a2bc'
+confidence = 'confirmed'
+statement = 'Certainty decides who checks. Whatever a build can determine with absolute certainty from what the configuration declares, the build asserts, and Nihil does not check it after login. Whatever it cannot determine, because the fact is not declared, as with users sourced from LDAP, or because no build can see it, is checked by Nihil after login. The same condition can therefore fall on either side depending on the configuration, so the build has to tell Nihil which conditions it left unchecked. Off NixOS the compile sees nothing of the host, so every host condition is left to Nihil.'
+time = 2026-10-01T07:12:11.028Z
+question = 'Certainty decides who checks. Whatever a build can determine with absolute certainty from what the configuration declares, the build asserts, and Nihil does not check it after login. Whatever it cannot determine, because the fact is not declared, as with users sourced from LDAP, or because no build can see it, is checked by Nihil after login. The same condition can therefore fall on either side depending on the configuration, so the build has to tell Nihil which conditions it left unchecked. Off NixOS the compile sees nothing of the host, so every host condition is left to Nihil. Is that the rule?'
+chose = 'Confirmed'

@@ -25,3 +25,23 @@ subject to have a display, and a Nihil with none becomes a way of running
 declared, isolated workloads rather than a desktop.
 
 Neither is in v1.
+
+## Content-addressed subject artifacts
+
+{{#quote Q-c6f26b}}
+
+A subject's artifact is built with an ordinary builder, so its store path
+depends on how it was built as well as on what it contains, and a compiler
+update can move every subject without changing any of them — the cost
+[The policy compiler](../configuration/compiler.md#the-subject-artifact) states
+and the generation model absorbs. A content-addressed derivation's path depends
+on its output alone, which would make a subject's identity exactly a statement
+of what it is made of.
+
+The condition is maturity in practice rather than a label. Flakes and
+`nix-command` are still called experimental and are settled everywhere; content
+addressing is called the same thing and still has correctness bugs open on its
+path to stabilisation. When it is as settled as the two it is measured against,
+it replaces the builder without changing anything a subject declares.
+
+Not in v1.

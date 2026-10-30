@@ -92,11 +92,25 @@ ask for it back.
 
 ## Configuration
 
-**Build-time validation reaches only what the build owns.** An illegal owner on
-an authority submodule is a build error; a configuration assembled at runtime by
-something that is not the Nix build is checked when it is read, not before.
+**Validation before the session reaches only what is compiled.** Authority
+configuration is compiled, and fails before anything runs, on every platform. A
+preference file is read when the session starts and checked then, falling back
+to the shipped baseline if it does not parse.
 
-{{#quote O-3ec35a}}
+{{#quote O-5773c6}}
+
+**What no build can be certain of is met at login.** That is the kernel on every
+platform, and off NixOS every condition of the host, since the compile is pure
+and sees none of it. A kernel that cannot enforce a declared grant is discovered
+after authenticating rather than when the policy naming that grant was written.
+
+{{#quote O-aa773d}}
+
+**A configuration written past its builder is checked by nothing.** Nihil does
+not repeat a builder's checks, so a file that no build, check or plan ever saw
+is read exactly as it stands.
+
+{{#quote Q-a5a365}}
 
 ## The boundary itself
 

@@ -73,7 +73,7 @@ confidence = 'confirmed'
 excerpt = '''
 No sub-spawn — children inherit
 
-[...] A subject gets one namespace; every fork/exec below it lives there. Steam's games run with Steam's grants — Steam is the subject, not the game. Honest, tiny, and matches 'derivation is the subject' exactly: the game isn't a separate derivation Nihil knows about. [...]'''
+[...] A subject gets one namespace; every fork/exec below it lives there. Steam's games run with Steam's grants — Steam is the subject, not the game. [...]'''
 
 [[entry]]
 time = 2026-07-21T08:48:32.411Z
@@ -939,11 +939,25 @@ option = []
 from = '`programs.nihil.*` *only defines'
 to = '`[services.desktopManager].nihil.*` *only defines'
 
+[[entry.fix]]
+from = '`programs.nihil.$submodule.*` is able'
+to = '`[services.desktopManager].nihil.$submodule.*` is able'
+
+[[entry.fix]]
+from = '&& programs.nihil.$submodule.* != null'
+to = '&& [services.desktopManager].nihil.$submodule.* != null'
+
 [[entry.quote]]
 key = 'Q-2c4801'
 class = 'Stated'
 confidence = 'confirmed'
-excerpt = "[...] `[services.desktopManager].nihil.*` *only defines what each config module is authorized to be configured by*. [...] $user gives whatever user is running in a given nihil session full control of the submodule's configuration. [...] If Nihil has this kind of configuration system, it makes the NixIPI provider a simple implementation rather than theory; and enables Nihil to be used on non-NixOS distros. [...]"
+excerpt = "[...] $user gives whatever user is running in a given nihil session full control of the submodule's configuration. [...] If Nihil has this kind of configuration system, it makes the NixIPI provider a simple implementation rather than theory; and enables Nihil to be used on non-NixOS distros. [...]"
+
+[[entry.quote]]
+key = 'Q-edfad5'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = "[...] $system makes the nixos configuration manage that submodule the \"traditional\" way: `[services.desktopManager].nihil.$submodule.*` is able to be configured without a build error. (`if configuredBy != \"$system\" && [services.desktopManager].nihil.$submodule.* != null; then $buildError`) [...]"
 
 [[entry]]
 time = 2026-08-22T05:57:01.501Z
@@ -983,7 +997,248 @@ confidence = 'confirmed'
 excerpt = '''
 Two classes, enforced by assertion
 
-Authority submodules - policy, subjects, lock, greeter - accept only $system, root or $nixipi, and their artifact always lands at a root-owned path. [...] A build error names the class when an illegal owner is set.'''
+Authority submodules [...] accept only $system, root or [...], and their artifact always lands at a root-owned path. [...] A build error names the class when an illegal owner is set.'''
+
+[[entry]]
+time = 2026-08-22T05:57:01.501Z
+question = 'What are the submodules, and is subjects separate from policy?'
+chosen = ['policy is one unit']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'policy is one unit'
+description = 'Subject declarations and their grants are the same thing - policy.<subject>.paths is not meaningful without the subject - so they share one owner and one file. Submodules: policy, lock, greeter, keybinds, bar, layout, theme, monitors. Eight units, each with an unambiguous trust class.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'subjects and grants split'
+description = 'subjects declares which programs exist, their identity and closure; policy declares what each may access. Two authority units, so a NixIPI fleet could own grants while the system owns the program set - and every grant now cross-references a name defined in another file with another owner.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Finer split throughout'
+description = 'policy, subjects, limits, portals, net and devices as separate units, so ownership can be delegated at fine grain. Maximum flexibility for mixed administration - and six authority files that must agree, with cross-file assertions that cannot run when owners differ.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Two units only'
+description = 'authority and preference, each one file with one owner. Simplest possible mechanism and nothing to classify - and it collapses the distinction between the lock screen and the subject set, which are administered by different people in practice.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-eff8b0'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+policy is one unit
+
+Subject declarations and their grants are the same thing - policy.<subject>.paths is not meaningful without the subject - so they share one owner and one file. Submodules: policy, lock, greeter, keybinds, bar, layout, theme, monitors. Eight units, each with an unambiguous trust class.'''
+
+[[entry]]
+time = 2026-08-22T05:57:01.501Z
+question = 'Where does the ownership map live, given it cannot be owned by the system it describes?'
+chosen = ['Root-owned file, generated on NixOS']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Root-owned file, generated on NixOS'
+description = "/etc/nihil/ownership.conf, root-owned, listing each submodule's owner and nothing else. The NixOS module generates it; on other distros it is hand-written. That file is the whole non-NixOS bootstrap - Nihil needs nothing else to know where to read from."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Compiled into the Nihil build'
+description = 'The map is a build-time constant baked into the binary or a store path it references. Nothing on disk to tamper with at all - and changing who owns a submodule means rebuilding Nihil, which breaks the non-NixOS story.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Root-owned, with per-user override'
+description = 'A system map plus an optional per-user file that may narrow but never widen ownership. Multi-user machines can differ per account - and the override is itself a config file whose trust class needs deciding, which is the recursion the map exists to stop.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-4d9928'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Root-owned file, generated on NixOS
+
+/etc/nihil/ownership.conf, root-owned, listing each submodule's owner and nothing else. The NixOS module generates it; on other distros it is hand-written. That file is the whole non-NixOS bootstrap - Nihil needs nothing else to know where to read from.'''
+
+[[entry]]
+time = 2026-08-22T05:57:01.501Z
+question = 'configuredBy names an owner whose config file is missing or malformed at startup.'
+chosen = ['Authority refuses, preference falls back']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Authority refuses, preference falls back'
+description = 'A missing or malformed policy or lock config refuses the session with a clear error - there is no safe default for what a subject may access. A missing keybinds or bar config falls back to the shipped baseline and logs. The trust class decides the failure mode, consistently with everything else.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Everything falls back to baseline'
+description = "Any missing config uses Nihil's defaults and logs loudly. The session always starts, which matters on a machine you cannot easily get a console on - and a deleted policy file silently grants the baseline instead of what you wrote."
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Everything refuses'
+description = 'Any missing or malformed config refuses to start. Absolutely fail-closed with one rule - and a typo in your bar config leaves you at a greeter with no way in.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-5773c6'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Authority refuses, preference falls back
+
+A missing or malformed policy or lock config refuses the session with a clear error - there is no safe default for what a subject may access. A missing keybinds or bar config falls back to the shipped baseline and logs. The trust class decides the failure mode, consistently with everything else.'''
+
+[[entry]]
+time = 2026-08-22T06:05:16.939Z
+question = '$nixipi has no implementation in v1. What does setting it do?'
+chosen = ['Accepted, errors as unimplemented']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Accepted, errors as unimplemented'
+description = 'The value is legal in the enum and produces a clear build error saying NixIPI is not available in this version. Reserves the name, documents the intent, and makes the eventual provider a drop-in with no schema change - and it ships an option nobody can use yet.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Not in the enum until it exists'
+description = "v1's enum is $system, $user, root and usernames. Nothing unusable ships, and the enum describes only what works - and adding it later is a schema change that every config touching ownership will see."
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Accepted, treated as root'
+description = '$nixipi is legal and behaves as root until the provider exists, so configs written today keep working unchanged when it arrives. Forward-compatible with no error - and a config that says nixipi manages this is silently managed by something else.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-727314'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Accepted, errors as unimplemented
+
+The value is legal in the enum and produces a clear build error saying NixIPI is not available in this version. Reserves the name, documents the intent, and makes the eventual provider a drop-in with no schema change - and it ships an option nobody can use yet.'''
+
+[[entry]]
+time = 2026-08-22T06:05:16.939Z
+question = 'Authority beats preference on conflict. How is the losing value reported?'
+chosen = []
+text = "drop, log, surface in explain, and notify on startup/reload. the notification is good—you'll immediately know that your config has an error; and you'll likely fix your config on the first site."
+fix = []
+
+[[entry.option]]
+label = 'Drop, log, and surface in explain'
+description = 'The preference value is dropped, logged at startup, and shown by nihilctl explain alongside which submodule won. Consistent with preference falling back rather than refusing, and the user has a way to find out why their binding does nothing - which is the failure they would otherwise never diagnose.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Drop and log only'
+description = 'Logged at startup and nowhere else. Nothing added to explain and no new reporting surface - and the log is the one place a user will not look when a keybind silently does nothing.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Drop, log, and notify once'
+description = 'As the first option, plus a notification on first occurrence in a session so it is impossible to miss. Most discoverable - and it puts a startup notification in front of anyone whose config has a harmless overlap.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-2c1f93'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = "drop, log, surface in explain, and notify on startup/reload. the notification is good—you'll immediately know that your config has an error; [...]"
+
+[[entry]]
+time = 2026-08-22T06:05:16.939Z
+question = 'Your proposal uses programs.nihil; §5.1 established services.desktopManager.nihil for the NixOS module and wayland.windowManager.nihil for home-manager.'
+chosen = ['services.desktopManager.nihil, both roles']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'services.desktopManager.nihil, both roles'
+description = 'The NixOS module keeps the desktopManager namespace and holds both the ownership map and every $system-owned submodule. Home-manager keeps wayland.windowManager.nihil for preference submodules it owns. Matches how plasma6, gnome and cosmic are namespaced, and the earlier reasoning that Nihil is more than a window manager still stands.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'programs.nihil on both sides'
+description = 'One name in both module systems, exactly as written in the proposal. Symmetric and easy to remember, and it reads correctly for a thing that is configured rather than a service that runs - and it abandons the desktopManager convention that makes Nihil discoverable next to other desktops.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'desktopManager for system, programs.nihil for home'
+description = 'System establishment sits with the other desktop environments; the user-side module uses the flat programs namespace since it configures preferences rather than managing a window manager. Each name fits its side - and the two halves of one project are named differently.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-ba9f41'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+services.desktopManager.nihil, both roles
+
+The NixOS module keeps the desktopManager namespace and holds both the ownership map and every $system-owned submodule. Home-manager keeps wayland.windowManager.nihil for preference submodules it owns. [...]'''
+
+[[entry]]
+time = 2026-08-22T06:05:16.939Z
+question = 'theme was split by trust - security chrome to system, session chrome to the user. Under one owner per submodule, where does trust chrome get its appearance?'
+chosen = ['Carried by lock and greeter, prompts too']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Carried by lock and greeter, prompts too'
+description = "lock and greeter each carry their own appearance as part of their authority-class submodule, and portal prompts and trust indicators are styled from lock's values since they are the same trust surface. theme becomes purely session chrome and is preference class. No cross-submodule styling, and unspoofable chrome cannot be restyled by a preference file."
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Prompts hardcoded in Nihil'
+description = 'lock and greeter carry their own appearance; portal prompts and trust markers are not configurable at all, drawn from a fixed palette in the binary. Absolutely unspoofable and nothing to get wrong - and a prompt that ignores your entire colour scheme will look broken on every theme.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'A separate trustChrome submodule'
+description = 'Authority-class submodule covering prompts, trust markers and any future security surface, with lock and greeter referencing it. One place for everything a user must be able to trust visually - and it is a third authority file for what is currently a handful of colours.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-4af08b'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Carried by lock and greeter, prompts too
+
+lock and greeter each carry their own appearance as part of their authority-class submodule, and portal prompts and trust indicators are styled from lock's values since they are the same trust surface. theme becomes purely session chrome and is preference class. No cross-submodule styling, and unspoofable chrome cannot be restyled by a preference file.'''
 
 [[entry]]
 time = 2026-08-22T20:06:28.364Z
@@ -1495,6 +1750,108 @@ unconfined.{filesystem,processTable,network}
 Shares its word with the threat model, so the config and §2 teach each other. Standard security vocabulary, short enough not to be aliased, greps cleanly, and the sub-keys name what you get rather than which namespace was skipped.'''
 
 [[entry]]
+time = 2026-08-22T23:29:35.913Z
+question = '§5.1 collapses policy tiers at build time so Nihil never touches NSS — but root-owned and NixIPI-authored policy are runtime artifacts. Does Nihil resolve tiers?'
+chosen = []
+text = "non-NixOS should be able to granularly secure Nihil as much as someone should be able to on NixOS, and that shouldn't mean weakening the NixOS side. Configuring directly via root can cause DevEx issues due to imperativity (not Nihil's problem), while NixOS system configuration is the best-in-class not because it's really any more supported but just because NixOS modules make configuration that much better; and configuring via NixIPI should be just as good of an experience as via NixOS modules *and then some*. Reason about this."
+fix = []
+
+[[entry.option]]
+label = 'On-disk format is flat'
+description = 'Tiers are an authoring convenience that exists only in the NixOS module. Every producer — the module, NixIPI, a hand-writing admin — emits one fully resolved flat file per uid. Nihil never resolves anything, never touches NSS, and the format has one shape regardless of who wrote it.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Nihil resolves tiers at runtime'
+description = 'The on-disk format carries tiers and Nihil merges them per session. Hand-written policy gets the same expressiveness as the module — and Nihil must resolve group membership, which means NSS, which §5.1 rules out.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Flat format, tiers as a library'
+description = 'Flat on disk, and Nihil ships a tier-resolving library any producer can use so NixIPI and hand-authors get the same semantics without Nihil doing it at runtime. Consistent authoring everywhere — and it is a second implementation of merge semantics to keep in step with the Nix one.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-a89db0'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = "non-NixOS should be able to granularly secure Nihil as much as someone should be able to on NixOS, and that shouldn't mean weakening the NixOS side. [...] configuring via NixIPI should be just as good of an experience as via NixOS modules *and then some*. [...]"
+
+[[entry]]
+time = 2026-08-23T06:15:45.153Z
+question = 'How is tier resolution shared across NixOS, root and NixIPI?'
+chosen = []
+text = "NixIPI will be like a home-manager for root-owned policy; and we shouldn't block support for other future providers (\"front-ends\") like Terraform. Developer-friendly complex configuration (\"tiered config\") is implementable in both nix and tf; and in some workflows, tf would objectively make more sense than nix. Reason further and ask the refined question."
+fix = []
+
+[[entry.option]]
+label = 'nihil-policy compiler, module is a front-end'
+description = 'One binary owns merge and validation; the NixOS module emits tiered input and runs it in a derivation like the closure check; NixIPI links the library. Identical semantics and identical errors everywhere, and the flat lock is the only thing Nihil ever reads. NixOS assertion errors arrive as a build failure rather than at eval.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Compiler, plus Nix-side assertions'
+description = 'The compiler is authoritative, and the module additionally implements cheap checks in Nix so obvious mistakes fail at eval with good messages. Best errors on NixOS and identical semantics elsewhere — and two validators that can disagree about an edge case.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Flat format, semantics specified in prose'
+description = 'The on-disk format is flat and the merge algorithm is documented; each producer implements it. No shared binary to ship or version — and three implementations of one algorithm will drift, and the drift is in security semantics.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Tiers are NixOS-only'
+description = 'The module merges in Nix; other producers write flat policy directly. Nothing new to build — and a non-NixOS admin writing per-user policy by hand has strictly worse ergonomics for the same security, which is the thing you said should not be true.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'Q-433801'
+class = 'Stated'
+confidence = 'confirmed'
+excerpt = "NixIPI will be like a home-manager for root-owned policy; and we shouldn't block support for other future providers (\"front-ends\") like Terraform. Developer-friendly complex configuration (\"tiered config\") is implementable in both nix and tf; and in some workflows, tf would objectively make more sense than nix. [...]"
+
+[[entry]]
+time = 2026-08-24T22:48:24.41Z
+question = 'Is configuredBy a closed enum or an open producer set?'
+chosen = ['Open producer set']
+text = ""
+fix = []
+
+[[entry.option]]
+label = 'Open producer set'
+description = '$system, $user, root, a username, or any provider name such as $nixipi or $terraform. Nihil reads from whatever path the trust class dictates and does not care which producer wrote it — the name exists so producers know who owns what and do not overwrite each other. Makes the front-end story real without a schema change per provider.'
+preview = ""
+recommended = true
+
+[[entry.option]]
+label = 'Closed enum, providers map to root'
+description = '$system, $user, root, username only; every external provider writes to the root-owned path. Nothing to validate and no open namespace — and two providers configured on one machine have no way to tell whose file it is.'
+preview = ""
+recommended = false
+
+[[entry.option]]
+label = 'Closed enum with a registered provider list'
+description = 'Providers must be registered in the module before they can be named. Typos fail at build and the set is knowable — and adding a provider means a Nihil release, which is the coupling the interchange format exists to avoid.'
+preview = ""
+recommended = false
+
+[[entry.quote]]
+key = 'O-f69d74'
+class = 'Selected'
+confidence = 'confirmed'
+excerpt = '''
+Open producer set
+
+$system, $user, root, a username, or any provider name such as $nixipi or $terraform. Nihil reads from whatever path the trust class dictates and does not care which producer wrote it — the name exists so producers know who owns what and do not overwrite each other. Makes the front-end story real without a schema change per provider.'''
+
+[[entry]]
 time = 2026-08-24T23:10:02.113Z
 question = 'noexec is never considered anywhere in the design.'
 chosen = ['Exec becomes part of the path mode']
@@ -1875,4 +2232,12 @@ confidence = 'confirmed'
 excerpt = '''
 In the data layer, shared with ID areas
 
-One TOML file lists valid scopes — the nine ID areas plus repo scopes like git, flake, ci, docs, theme, preprocessor. CI lints commit subjects against it, the book renders it, and `N-isolation-*` and `isolation:` provably use the same word. One more thing that cannot drift.'''
+One TOML file lists valid scopes — the [...] ID areas plus repo scopes like git, flake, ci, docs, theme, preprocessor. CI lints commit subjects against it, the book renders it, and `N-isolation-*` and `isolation:` provably use the same word. One more thing that cannot drift.'''
+
+[[derived]]
+key = 'D-120da8'
+confidence = 'unopposed'
+statement = 'Authority beats preference on conflict.'
+time = 2026-08-22T06:05:16.939Z
+question = 'Authority beats preference on conflict. How is the losing value reported?'
+chose = ""

@@ -353,6 +353,7 @@ statement = "The subject derivation is the subject's compiled policy. Because a 
 time = 2026-09-18T23:37:02.199Z
 question = 'What is the subject derivation, given its closure is what would have to exist inside the namespace?'
 chose = '#1'
+excerpt = "The subject derivation is the subject's compiled policy. [...] the closure of a subject's path is exactly the set of paths its policy declared — the program, the provision sets and everything they pull. Identity and closure are then the same path by construction rather than by assertion, and the namespace is built from the closure of the identity Nihil just read."
 
 [[derived]]
 key = 'D-51b4c1'

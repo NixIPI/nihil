@@ -63,13 +63,13 @@ if [ -n "$references" ]; then
     while IFS= read -r ref; do
         [ -n "$ref" ] || continue
         hex="${ref##*-}"
-        if ! printf '%s\n' "$definitions" | grep -q -- "-${hex}\$"; then
+        if ! grep -q -- "-${hex}\$" <<< "$definitions"; then
             printf 'reference to undefined requirement: %s\n' "$ref" >&2
             failures=$((failures + 1))
             continue
         fi
         # Labels drift when a requirement moves area. Report so it gets repaired.
-        canonical="$(printf '%s\n' "$definitions" | grep -m1 -- "-${hex}\$")"
+        canonical="$(grep -m1 -- "-${hex}\$" <<< "$definitions")"
         if [ "$ref" != "$canonical" ]; then
             printf 'stale area label: %s should read %s\n' "$ref" "$canonical" >&2
             failures=$((failures + 1))
@@ -81,7 +81,7 @@ fi
 if [ -n "$commitment_refs" ]; then
     while IFS= read -r ref; do
         [ -n "$ref" ] || continue
-        if ! printf '%s\n' "$commitments" | grep -qx -- "$ref"; then
+        if ! grep -qx -- "$ref" <<< "$commitments"; then
             printf 'reference to undefined commitment: %s\n' "$ref" >&2
             failures=$((failures + 1))
         fi
@@ -98,7 +98,7 @@ corpus_derived="$(grep -rhoE "key = .D-[0-9a-f]{6}." docs/corpus 2>/dev/null \
 if [ -n "$derived_refs" ]; then
     while IFS= read -r ref; do
         [ -n "$ref" ] || continue
-        if ! printf '%s\n' "$corpus_derived" | grep -qx -- "$ref"; then
+        if ! grep -qx -- "$ref" <<< "$corpus_derived"; then
             printf 'derived statement cited but not recorded in docs/corpus: %s\n' "$ref" >&2
             failures=$((failures + 1))
         fi
@@ -116,11 +116,33 @@ corpus="$(grep -rhoE 'key = .[QOD]-[0-9a-f]{6}.' docs/corpus 2>/dev/null \
 if [ -n "$corpus" ] && [ -n "$all_definitions" ]; then
     while IFS= read -r hex; do
         [ -n "$hex" ] || continue
-        if printf '%s\n' "$all_definitions" | grep -q -- "-${hex}\$"; then
+        if grep -q -- "-${hex}\$" <<< "$all_definitions"; then
             printf 'identifier reuses a corpus key hex: %s\n' "$hex" >&2
             failures=$((failures + 1))
         fi
     done <<< "$corpus"
+fi
+
+# --- a retired hex stays spent --------------------------------------------------
+#
+# Until Nihil first runs, a replaced requirement is removed rather than
+# superseded, and docs/data/retired.toml is the only thing left carrying its
+# hex. Anything wearing that hex again — a requirement, a commitment or a corpus
+# key, since the pool is shared — would make a search for the retired
+# identifier land on something new.
+retired="$(grep -E '^identifier = ' docs/data/retired.toml 2>/dev/null \
+    | grep -oE '[NCQOD]-([a-z0-9]+-)?[0-9a-f]{6}' | grep -oE '[0-9a-f]{6}$' | sort -u || true)"
+if [ -n "$retired" ]; then
+    spent="$(printf '%s\n%s\n' \
+        "$(printf '%s\n' "$all_definitions" | grep -oE '[0-9a-f]{6}$' || true)" \
+        "$corpus" | grep -v '^$' | sort -u || true)"
+    while IFS= read -r hex; do
+        [ -n "$hex" ] || continue
+        if grep -qx -- "$hex" <<< "$spent"; then
+            printf 'identifier wears a retired hex: %s (docs/data/retired.toml)\n' "$hex" >&2
+            failures=$((failures + 1))
+        fi
+    done <<< "$retired"
 fi
 
 if [ "$failures" -gt 0 ]; then
