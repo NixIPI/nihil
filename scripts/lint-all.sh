@@ -8,7 +8,7 @@
 set -uo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$root"
+cd "$root" || exit 1
 
 failures=0
 
@@ -20,9 +20,6 @@ run() {
 }
 
 run lint-spdx.sh
-run lint-requirement-ids.sh
-run lint-quotes.sh
-run lint-corpus.sh
 run lint-commit-scopes.sh
 
 printf '\n'

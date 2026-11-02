@@ -4,12 +4,4 @@
 * text=auto eol=lf
 
 # Generated. Collapse in diffs so they do not dominate review.
-Cargo.lock  linguist-generated=true -diff
 flake.lock  linguist-generated=true -diff
-
-# The data layer is the source of truth for every enumeration, not prose.
-docs/data/*.toml  linguist-documentation
-
-# The corpus holds the decisions the book quotes. Written by a tool, but read
-# by people in review, so it is never collapsed in a diff.
-docs/corpus/*.toml  linguist-documentation

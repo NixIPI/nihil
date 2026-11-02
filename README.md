@@ -14,17 +14,19 @@ grants is put there, and anything else is not denied but absent. `ENOENT`, not
 ## The specification
 
 Nihil is built from its specification rather than documented after the fact.
-The book in [`docs/`](docs/) is the authoritative description of the system;
-the code will be an implementation of it.
+Its book, in the [NixIPI spec](https://gitlab.com/nixipi/nixipi-spec) at
+[`books/nihil/`](https://gitlab.com/nixipi/nixipi-spec/-/tree/main/books/nihil),
+is the authoritative description of the system; the code will be an
+implementation of it, and this repository pins the revision it implements.
 
 Every requirement records the human decision behind it, quoted and marked as
 stated, selected or derived. The prose is AI-assisted, so the quotes and the
 code are the sources of truth.
 
 ```
-nix run .#docs      # read the specification, with live reload
+nix run             # read the book at the pinned revision of the NixIPI spec
 nix build .#book    # build it the way CI does
-nix develop         # mdbook, cargo, formatters and lints
+nix develop         # formatters and lints
 ```
 
 ## Contributing and security

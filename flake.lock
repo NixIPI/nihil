@@ -1,5 +1,47 @@
 {
   "nodes": {
+    "acta": {
+      "inputs": {
+        "nixpkgs": [
+          "nixipi-spec",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1793564987,
+        "narHash": "sha256-SqgFs1akPiJE/Fcr5a95FxwzYAyZBK0D2QT6JjaArA8=",
+        "owner": "nixipi",
+        "repo": "acta",
+        "rev": "21174a2bfa21698e93cfc1e2206464a15bf8126e",
+        "type": "gitlab"
+      },
+      "original": {
+        "owner": "nixipi",
+        "repo": "acta",
+        "type": "gitlab"
+      }
+    },
+    "nixipi-spec": {
+      "inputs": {
+        "acta": "acta",
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1793577359,
+        "narHash": "sha256-l/EmCTcOj248v925c8zyy43DTejsc9gbQlWFB96D6nY=",
+        "owner": "nixipi",
+        "repo": "nixipi-spec",
+        "rev": "b845b97615d413e49859e487a847f7bcc5945032",
+        "type": "gitlab"
+      },
+      "original": {
+        "owner": "nixipi",
+        "repo": "nixipi-spec",
+        "type": "gitlab"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1788039129,
@@ -18,6 +60,7 @@
     },
     "root": {
       "inputs": {
+        "nixipi-spec": "nixipi-spec",
         "nixpkgs": "nixpkgs"
       }
     }

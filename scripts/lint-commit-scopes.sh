@@ -6,9 +6,10 @@
 #
 #     scope[(sub[, sub]...)][, scope...][!]: imperative lowercase summary
 #
-# Every scope must appear in docs/data/scopes.toml, which is also what the book
-# renders — so the words used in history and the words used in the specification
-# cannot drift apart.
+# Every scope must appear in the book's commit-scope table, read from the JSON
+# copy in the pinned NixIPI spec ($NIXIPI_SPEC, set by the dev shell) — so the
+# words used in history and the words used in the specification cannot drift
+# apart.
 #
 # Usage: lint-commit-scopes.sh [<git-range>]   (default: HEAD~1..HEAD)
 
@@ -17,10 +18,10 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
-scopes_file="docs/data/scopes.toml"
+scopes_file="${NIXIPI_SPEC:?run this in the dev shell, which sets NIXIPI_SPEC}/books/nihil/data/scopes.json"
 [ -f "$scopes_file" ] || { echo "commit-scopes: no $scopes_file" >&2; exit 1; }
 
-valid="$(grep -E '^scope = ' "$scopes_file" | sed -E 's/^scope = "(.*)"$/\1/')"
+valid="$(jq -r '.entry[].scope' "$scopes_file")"
 
 known() {
     grep -qx -- "$1" <<< "$valid"
