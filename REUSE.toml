@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Jaxxen
+
+version = 1
+
+[[annotations]]
+path = ["README.md", "flake.lock"]
+SPDX-FileCopyrightText = "2026 Jaxxen"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# It searches for a license tag, which reuse would read as its own
+[[annotations]]
+path = "scripts/lint-spdx.sh"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Jaxxen"
+SPDX-License-Identifier = "AGPL-3.0-or-later"

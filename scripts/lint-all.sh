@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Jaxxen
 
 # Every lint, in one command. The rest of CI — formatting, the flake checks
-# and the book build — is driven from .gitlab-ci.yml by ./ci.sh.
+# and the book build — is driven from the pipeline file by ./ci.sh.
 
 set -uo pipefail
 

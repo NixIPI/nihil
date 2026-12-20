@@ -34,7 +34,7 @@ building something real without having read the specification first.
 **This project is specification-first. The book is not documentation of the
 code. The code is an implementation of the book.**
 
-The book is in the NixIPI spec, `gitlab.com/nixipi/nixipi-spec`, at
+The book is in the NixIPI spec, `github.com/nixipi/nixipi-spec`, at
 `books/nihil/`, beside the decision corpus every NixIPI book quotes. Writing the
 book, quoting a decision and allocating an identifier follow that repository's
 `AGENTS.md`, and happen there, never here.
@@ -58,7 +58,7 @@ book's own progress is tracked in the NixIPI spec's `PLAN.md`.
 
 ## Commits
 
-**Never commit, push, or open a merge request without an explicit OK from the
+**Never commit, push, or open a pull request without an explicit OK from the
 user. Never infer permission from context, from a plan, or from a prior OK.**
 
 Writing and editing files is ordinary work. The git operations are gated.
@@ -169,11 +169,13 @@ Before creating any source file and before staging or committing:
 
 5. The `LICENSE` file itself is exempt.
 
-6. Before committing, scan all staged source files for the SPDX identifier. Flag
+6. `reuse lint` checks the whole tree. `REUSE.toml` annotates the files without
+   a header, and `LICENSES/AGPL-3.0-or-later.txt` links to `LICENSE`.
+
+7. Before committing, scan all staged source files for the SPDX identifier. Flag
    any file missing it and stop — do not proceed with the commit.
 
 ## Hosting
 
-`gitlab.com/nixipi/nihil` is canonical. Its read-only GitHub mirror,
-`github.com/nixipi/nihil`, does not exist yet. Every hosting step is
-outward-facing and is confirmed with the user first.
+`github.com/nixipi/nihil` is canonical. Every hosting step is outward-facing and
+is confirmed with the user first.

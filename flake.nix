@@ -8,7 +8,7 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     nixipi-spec = {
-      url = "gitlab:nixipi/nixipi-spec";
+      url = "github:nixipi/nixipi-spec";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -45,6 +45,7 @@
           packages = with pkgs; [
             jq
             nixpkgs-fmt
+            reuse
             ripgrep
             shellcheck
           ];

@@ -25,8 +25,8 @@ owes, are tracked in the NixIPI spec's `PLAN.md`.
 
 Not carried by this repository:
 
-- **GitHub mirror** — `nixipi/nihil` on GitLab is primary; GitHub will be a
-  mirror for visibility only, and does not exist yet.
+- **CI** is pending migration. Until then no pipeline runs, and `./ci.sh` runs
+  its jobs.
 - **Publishing the book** is the NixIPI spec's now. Nihil's book is to be
   deployed at `nihil.nixipi.dev`, which is not set up yet.
 

@@ -11,7 +11,7 @@ the code is an implementation of the book. Anything Nihil does should be
 derivable from the specification, and anything that is not is a gap in the
 specification rather than a detail left to the implementation.
 
-The book lives in the [NixIPI spec](https://gitlab.com/nixipi/nixipi-spec), at
+The book lives in the [NixIPI spec](https://github.com/nixipi/nixipi-spec), at
 `books/nihil/`, with the books of the other NixIPI programs and the decision
 corpus they all quote. This repository pins a revision of it.
 
@@ -75,7 +75,7 @@ compositor, renderer, shell: enhance HDR functionality
 config!: rename configuredBy values
 ```
 
-No merge-request description template. Let the code and CI do the talking; say
+No pull-request description template. Let the code and CI do the talking; say
 what you want to say.
 
 AI-assisted commits carry exactly one trailer and no session links:
@@ -93,4 +93,4 @@ AGPL-3.0-or-later. Every source file carries an SPDX identifier; `README.md`,
 
 [`AGENTS.md`](AGENTS.md) carries the rules a coding assistant must follow in
 this repository, including a hard rule that committing, pushing and opening
-merge requests always require explicit human approval and are never inferred.
+pull requests always require explicit human approval and are never inferred.

@@ -14,8 +14,8 @@ grants is put there, and anything else is not denied but absent. `ENOENT`, not
 ## The specification
 
 Nihil is built from its specification rather than documented after the fact.
-Its book, in the [NixIPI spec](https://gitlab.com/nixipi/nixipi-spec) at
-[`books/nihil/`](https://gitlab.com/nixipi/nixipi-spec/-/tree/main/books/nihil),
+Its book, in the [NixIPI spec](https://github.com/nixipi/nixipi-spec) at
+[`books/nihil/`](https://github.com/nixipi/nixipi-spec/tree/main/books/nihil),
 is the authoritative description of the system; the code will be an
 implementation of it, and this repository pins the revision it implements.
 
@@ -31,8 +31,10 @@ nix develop         # formatters and lints
 
 ## Contributing and security
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a merge request. Report
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Report
 vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+
+This repository moved from GitLab to GitHub. CI is pending migration; when it migrates, this line and `.gitlab-ci.yml` will be removed.
 
 ## License
 

@@ -28,6 +28,11 @@ lint:spdx:
   script:
     - nix develop --command bash scripts/lint-spdx.sh
 
+lint:reuse:
+  stage: lint
+  script:
+    - nix develop --command reuse lint
+
 lint:shell:
   stage: lint
   script:
